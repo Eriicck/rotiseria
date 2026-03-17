@@ -1,0 +1,93 @@
+import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+
+// --- ICONOS ---
+const Icons = {
+  User: () => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>,
+  Lock: () => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>,
+  Eye: () => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>,
+  EyeOff: () => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7c.44 0 .87-.03 1.28-.09"/><line x1="2" x2="22" y1="2" y2="22"/></svg>,
+  ArrowRight: () => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>,
+  Heart: () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>
+};
+
+export default function Login() {
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState('');
+  
+  const navigate = useNavigate();
+
+  // Simulación de Login Local (Sin conectar Firebase Auth por ahora)
+  const handleLogin = (e) => {
+    e.preventDefault();
+    setIsLoading(true);
+    setError('');
+
+    // Simulamos que está cargando por 1.5 segundos para que se vea profesional
+    setTimeout(() => {
+      // Credenciales fijas para probar (admin / admin)
+      if (email === 'admin' && password === 'admin') {
+        // Guardamos la "llave" en el navegador
+        localStorage.setItem('roti_auth', 'true');
+        // Redirigimos al panel de control usando React Router
+        navigate('/admin');
+      } else {
+        setError('Usuario o contraseña incorrectos');
+        setIsLoading(false);
+      }
+    }, 1500);
+  };
+
+  return (
+    <div className="min-h-screen flex items-center justify-center relative overflow-hidden bg-stone-900 font-sans text-stone-900">
+      {/* FONDO */}
+      <div className="absolute inset-0 z-0">
+        <img src="https://images.unsplash.com/photo-1495147466023-ac5c588e2e94?q=80&w=2070&auto=format&fit=crop" alt="Background" className="w-full h-full object-cover opacity-40"/>
+        <div className="absolute inset-0 bg-gradient-to-t from-stone-900 via-stone-900/70 to-stone-900/40" />
+      </div>
+
+      {/* TARJETA DE LOGIN */}
+      <div className="relative z-10 w-full max-w-md p-4 animate-fade-in">
+        <div className="text-center mb-8">
+            <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-gradient-to-br from-rose-400 to-rose-600 shadow-lg shadow-rose-500/30 mb-6 text-white">
+                <Icons.Heart />
+            </div>
+            <h1 className="text-4xl font-serif text-white tracking-tight mb-2">
+                AL PASO <span className="text-rose-400 font-sans font-bold text-lg align-top">ADMIN</span>
+            </h1>
+            <p className="text-stone-300 text-sm font-light">Panel de gestión de pedidos</p>
+        </div>
+
+        <div className="bg-white/10 backdrop-blur-xl border border-white/20 rounded-3xl p-8 shadow-2xl">
+            <form onSubmit={handleLogin} className="space-y-6">
+                <div className="space-y-2">
+                    <label className="text-xs font-bold text-stone-200 uppercase tracking-wider ml-1">Usuario / Email</label>
+                    <div className="relative group">
+                        <div className="absolute left-4 top-3.5 text-stone-400 group-focus-within:text-rose-400 transition-colors"><Icons.User /></div>
+                        <input type="text" placeholder="admin" className="w-full bg-stone-900/50 border border-stone-600 text-white rounded-xl py-3 pl-12 pr-4 focus:outline-none focus:border-rose-400 focus:ring-1 focus:ring-rose-400 transition-all placeholder:text-stone-500" value={email} onChange={(e) => setEmail(e.target.value)}/>
+                    </div>
+                </div>
+                <div className="space-y-2">
+                    <label className="text-xs font-bold text-stone-200 uppercase tracking-wider ml-1">Contraseña</label>
+                    <div className="relative group">
+                        <div className="absolute left-4 top-3.5 text-stone-400 group-focus-within:text-rose-400 transition-colors"><Icons.Lock /></div>
+                        <input type={showPassword ? "text" : "password"} placeholder="••••••••" className="w-full bg-stone-900/50 border border-stone-600 text-white rounded-xl py-3 pl-12 pr-12 focus:outline-none focus:border-rose-400 focus:ring-1 focus:ring-rose-400 transition-all placeholder:text-stone-500" value={password} onChange={(e) => setPassword(e.target.value)}/>
+                        <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-4 top-3.5 text-stone-400 hover:text-white transition-colors focus:outline-none">{showPassword ? <Icons.EyeOff /> : <Icons.Eye />}</button>
+                    </div>
+                </div>
+                {error && (<div className="bg-rose-500/10 border border-rose-500/30 rounded-lg p-3 flex items-center gap-2 text-rose-200 text-sm animate-pulse"><span className="w-1.5 h-1.5 rounded-full bg-rose-500" />{error}</div>)}
+                <button disabled={isLoading} type="submit" className="w-full bg-rose-500 text-white font-bold py-4 rounded-xl shadow-lg hover:bg-rose-600 hover:shadow-rose-500/20 hover:scale-[1.02] active:scale-[0.98] transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2">
+                    {isLoading ? (<div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />) : (<>INGRESAR <Icons.ArrowRight /></>)}
+                </button>
+            </form>
+        </div>
+        <div className="mt-8 text-center">
+            <p className="text-stone-400 text-xs">&copy; {new Date().getFullYear()} Rotisería Al Paso. SaaS by <span className="text-rose-400 font-bold">Erick Dev</span></p>
+        </div>
+      </div>
+    </div>
+  );
+}
