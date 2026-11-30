@@ -3,6 +3,7 @@ import { db, auth } from './firebase.js';
 import { signOut } from 'firebase/auth';
 import { collection, addDoc, updateDoc, deleteDoc, doc, onSnapshot, setDoc, writeBatch } from 'firebase/firestore';
 import { useToast } from './ui.jsx';
+import { sugerirIngredientes, esVisible } from './menu.js';
 import { LOGIN_PATH } from './routes.js';
 
 // --- LISTA DE CARGA AUTOMÁTICA (SEED) ---
@@ -102,26 +103,6 @@ const Icons = {
 };
 
 
-// --- INGREDIENTES TÍPICOS (se usan solo como sugerencia) ---
-const INGREDIENTES_PIZZA = [
-  ['jamon y morrones', 'Salsa de tomate, muzzarella, jamón y morrones'],
-  ['jamon y huevo', 'Salsa de tomate, muzzarella, jamón y huevo duro'],
-  ['jamon y tomate', 'Salsa de tomate, muzzarella, jamón y rodajas de tomate'],
-  ['papas y salchichas', 'Salsa de tomate, muzzarella, papas fritas y salchichas'],
-  ['napolitana', 'Salsa de tomate, muzzarella, rodajas de tomate, ajo y orégano'],
-  ['calabresa', 'Salsa de tomate, muzzarella y longaniza calabresa'],
-  ['anchoas', 'Salsa de tomate, muzzarella y anchoas'],
-  ['muzza', 'Salsa de tomate, muzzarella, orégano y aceitunas'],
-  ['huevo', 'Salsa de tomate, muzzarella y huevo duro'],
-  ['jamon', 'Salsa de tomate, muzzarella y jamón'],
-];
-const normalizar = (t) => (t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
-function sugerirIngredientes(nombre) {
-  const n = normalizar(nombre);
-  const hit = INGREDIENTES_PIZZA.find(([clave]) => n.includes(clave));
-  return hit ? hit[1] : '';
-}
-
 // --- CAMPO DE IMAGEN POR LINK, CON VISTA PREVIA ---
 function ImageUrlField({ id, value, onChange, wide = false }) {
   const [failed, setFailed] = useState(false);
@@ -165,7 +146,6 @@ export default function Admin() {
   const [currentCategory, setCurrentCategory] = useState(null);
   
   const [isSaving, setIsSaving] = useState(false);
-  const [pizzaPicker, setPizzaPicker] = useState(null); // Set con los ids de pizzas a conservar
   const [isSeeding, setIsSeeding] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 6;
@@ -278,7 +258,7 @@ export default function Admin() {
   // --- INGREDIENTES SUGERIDOS PARA PIZZAS ---
   // Solo completa las pizzas que todavía no tienen ingredientes; después se pueden editar.
   const pizzasSinIngredientes = products
-    .filter(p => p.category === 'pizzas' && !(p.description || '').trim())
+    .filter(p => p.category === 'pizzas' && esVisible(p, products) && !(p.description || '').trim())
     .map(p => ({ ...p, sugerido: sugerirIngredientes(p.name) }))
     .filter(p => p.sugerido);
 
@@ -297,56 +277,6 @@ export default function Admin() {
       notify(`Listo: ${pizzasSinIngredientes.length} pizzas con ingredientes.`, 'success');
     } catch (error) {
       notify('No se pudieron guardar: ' + error.message, 'error', 6000);
-    }
-  };
-
-  // --- ELEGIR QUÉ PIZZAS QUEDAN (máximo 5) ---
-  const MAX_PIZZAS = 5;
-  const allPizzas = products.filter(p => p.category === 'pizzas').sort((a, b) => a.name.localeCompare(b.name, 'es'));
-
-  const openPizzaPicker = () => {
-    // Preselección: las clásicas que estén cargadas
-    const preferidas = ['muzza', 'napolitana', 'jamon y morrones', 'calabresa', 'cochina'];
-    const ids = preferidas
-      .map(k => allPizzas.find(p => normalizar(p.name).includes(k)))
-      .filter(Boolean).map(p => p.id).slice(0, MAX_PIZZAS);
-    setPizzaPicker(new Set(ids));
-  };
-
-  const togglePizza = (id) => setPizzaPicker(prev => {
-    const next = new Set(prev);
-    if (next.has(id)) next.delete(id);
-    else if (next.size < MAX_PIZZAS) next.add(id);
-    return next;
-  });
-
-  const handleApplyPizzaPicker = async () => {
-    const keep = allPizzas.filter(p => pizzaPicker.has(p.id));
-    const remove = allPizzas.filter(p => !pizzaPicker.has(p.id));
-    const fill = keep.filter(p => !(p.description || '').trim() && sugerirIngredientes(p.name));
-    if (keep.length === 0) { notify('Elegí al menos una pizza.', 'error'); return; }
-    const ok = await confirm({
-      title: remove.length ? `Eliminar ${remove.length} pizzas` : 'Guardar pizzas',
-      message:
-        `Quedan en el menú:\n${keep.map(p => `• ${p.name}`).join('\n')}` +
-        (remove.length ? `\n\nSe eliminan para siempre:\n${remove.map(p => `• ${p.name}`).join('\n')}` : '') +
-        (fill.length ? `\n\nSe cargan ingredientes en ${fill.length} de las que quedan.` : ''),
-      confirmLabel: remove.length ? 'Sí, eliminar' : 'Guardar',
-      danger: remove.length > 0,
-    });
-    if (!ok) return;
-    setIsSaving(true);
-    try {
-      const batch = writeBatch(db);
-      remove.forEach(p => batch.delete(doc(db, 'products', p.id)));
-      fill.forEach(p => batch.update(doc(db, 'products', p.id), { description: sugerirIngredientes(p.name) }));
-      await batch.commit();
-      setPizzaPicker(null);
-      notify(`Listo: quedan ${keep.length} pizzas${fill.length ? ' con sus ingredientes' : ''}.`, 'success');
-    } catch (error) {
-      notify('No se pudo guardar: ' + error.message, 'error', 6000);
-    } finally {
-      setIsSaving(false);
     }
   };
 
@@ -476,11 +406,6 @@ export default function Admin() {
                             </select>
                         </div>
                         <div className="flex flex-wrap gap-2">
-                           {allPizzas.length > MAX_PIZZAS && (
-                             <button onClick={openPizzaPicker} className="bg-white border border-stone-300 text-stone-700 px-4 py-3 rounded-xl font-bold hover:border-stone-500 transition-colors shadow-sm text-sm">
-                               Elegir pizzas ({allPizzas.length} → {MAX_PIZZAS})
-                             </button>
-                           )}
                            {pizzasSinIngredientes.length > 0 && (
                              <button onClick={handleSugerirIngredientes} className="bg-white border border-rose-200 text-rose-600 px-4 py-3 rounded-xl font-bold hover:bg-rose-50 transition-colors shadow-sm text-sm">
                                Sugerir ingredientes ({pizzasSinIngredientes.length})
@@ -498,7 +423,7 @@ export default function Admin() {
                             <tbody className="divide-y divide-stone-100">
                                 {currentProducts.map(product => (
                                     <tr key={product.id} className="hover:bg-stone-50 transition-colors group">
-                                        <td className="px-6 py-4"><div className="flex items-center gap-4"><img src={product.image || categories.find(c => c.id === product.category)?.image || "https://via.placeholder.com/150"} className="w-12 h-12 rounded-lg object-cover shadow-sm bg-stone-100" /><div><p className="font-bold text-stone-800">{product.name}</p><p className="text-xs text-stone-400 truncate max-w-[200px]">{product.description}</p></div></div></td>
+                                        <td className="px-6 py-4"><div className="flex items-center gap-4"><img src={product.image || categories.find(c => c.id === product.category)?.image || "https://via.placeholder.com/150"} className="w-12 h-12 rounded-lg object-cover shadow-sm bg-stone-100" /><div><p className="font-bold text-stone-800">{product.name}{!esVisible(product, products) && <span className="ml-2 align-middle text-[10px] font-bold uppercase tracking-wide bg-stone-100 text-stone-500 border border-stone-200 px-1.5 py-0.5 rounded">Oculto en la web</span>}</p><p className="text-xs text-stone-400 truncate max-w-[200px]">{product.description}</p></div></div></td>
                                         <td className="px-6 py-4"><span className="px-3 py-1 bg-stone-100 text-stone-600 rounded-full text-xs font-bold border border-stone-200">{categories.find(c => c.id === product.category)?.label || product.category}</span></td>
                                         <td className="px-6 py-4 font-medium text-stone-800">${product.price?.toLocaleString('es-AR')}</td>
                                         <td className="px-6 py-4 text-right"><div className="flex justify-end gap-2"><button onClick={() => handleEditProduct(product)} className="p-2 bg-stone-50 hover:bg-rose-50 text-stone-400 hover:text-rose-500 rounded-lg transition-colors"><Icons.Edit /></button><button onClick={() => handleDeleteProduct(product.id)} className="p-2 bg-stone-50 hover:bg-red-50 text-stone-400 hover:text-red-500 rounded-lg transition-colors"><Icons.Trash /></button></div></td>
@@ -511,7 +436,7 @@ export default function Admin() {
                                 <div key={product.id} className="p-4 flex gap-4 items-start">
                                     <img src={product.image || categories.find(c => c.id === product.category)?.image || "https://via.placeholder.com/150"} className="w-20 h-20 rounded-xl object-cover shadow-sm bg-stone-100 flex-shrink-0" />
                                     <div className="flex-grow">
-                                        <div className="flex justify-between items-start mb-1"><h3 className="font-bold text-stone-800">{product.name}</h3><span className="font-bold text-ink tabular-nums">${product.price?.toLocaleString('es-AR')}</span></div>
+                                        <div className="flex justify-between items-start mb-1"><h3 className="font-bold text-stone-800">{product.name}{!esVisible(product, products) && <span className="ml-2 align-middle text-[10px] font-bold uppercase tracking-wide bg-stone-100 text-stone-500 border border-stone-200 px-1.5 py-0.5 rounded">Oculto en la web</span>}</h3><span className="font-bold text-ink tabular-nums">${product.price?.toLocaleString('es-AR')}</span></div>
                                         <p className="text-xs text-stone-500 line-clamp-2 mb-2">{product.description}</p>
                                         <div className="flex justify-between items-center mt-2"><span className="text-[10px] bg-stone-100 px-2 py-1 rounded text-stone-500 uppercase font-bold">{categories.find(c => c.id === product.category)?.label || product.category}</span><div className="flex gap-2"><button onClick={() => handleEditProduct(product)} className="p-2 bg-stone-50 text-stone-500 rounded-lg hover:text-rose-500"><Icons.Edit /></button><button onClick={() => handleDeleteProduct(product.id)} className="p-2 bg-red-50 text-red-400 rounded-lg"><Icons.Trash /></button></div></div>
                                     </div>
@@ -602,47 +527,6 @@ export default function Admin() {
                     </div>
                 </form>
             </div>
-        </div>
-      )}
-
-      {/* MODAL: ELEGIR PIZZAS */}
-      {pizzaPicker && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-900/40 backdrop-blur-sm" onClick={() => setPizzaPicker(null)}>
-          <div className="bg-white w-full max-w-lg rounded-3xl shadow-xl overflow-hidden flex flex-col max-h-[90dvh] animate-fade-in" onClick={e => e.stopPropagation()}>
-            <div className="p-6 border-b border-stone-100 bg-stone-50 flex items-start justify-between gap-4">
-              <div>
-                <h2 className="text-xl font-display font-extrabold text-stone-800">¿Qué pizzas querés dejar?</h2>
-                <p className="text-sm text-stone-500 mt-1">Elegí hasta {MAX_PIZZAS}. Las demás se eliminan del menú.</p>
-              </div>
-              <button onClick={() => setPizzaPicker(null)} className="text-stone-400 hover:text-stone-800" aria-label="Cerrar"><Icons.X /></button>
-            </div>
-            <ul className="flex-1 overflow-y-auto divide-y divide-stone-100">
-              {allPizzas.map(p => {
-                const on = pizzaPicker.has(p.id);
-                const full = !on && pizzaPicker.size >= MAX_PIZZAS;
-                const ing = (p.description || '').trim() || sugerirIngredientes(p.name);
-                return (
-                  <li key={p.id}>
-                    <label className={`flex items-start gap-3 px-6 py-3.5 cursor-pointer ${full ? 'opacity-40 cursor-not-allowed' : 'hover:bg-stone-50'}`}>
-                      <input type="checkbox" checked={on} disabled={full} onChange={() => togglePizza(p.id)} className="mt-1 w-5 h-5 accent-rose-500 shrink-0" />
-                      <span className="min-w-0">
-                        <span className="block font-bold text-stone-800">{p.name}</span>
-                        {ing && <span className="block text-xs text-stone-500 mt-0.5">{ing}{!(p.description || '').trim() && ' (se carga)'}</span>}
-                      </span>
-                      {!on && !full && <span className="ml-auto text-[11px] font-bold uppercase tracking-wide text-red-400 shrink-0 mt-1">Se elimina</span>}
-                    </label>
-                  </li>
-                );
-              })}
-            </ul>
-            <div className="p-6 border-t border-stone-100 flex items-center gap-4">
-              <span className="text-sm font-bold text-stone-500 tabular-nums">{pizzaPicker.size} de {MAX_PIZZAS}</span>
-              <button type="button" onClick={() => setPizzaPicker(null)} className="ml-auto py-3 px-5 font-bold text-stone-500 hover:bg-stone-50 rounded-xl">Cancelar</button>
-              <button type="button" disabled={isSaving || pizzaPicker.size === 0} onClick={handleApplyPizzaPicker} className="py-3 px-5 bg-rose-500 text-white font-bold rounded-xl hover:bg-rose-600 disabled:opacity-50">
-                {isSaving ? 'Guardando...' : `Guardar (${allPizzas.length - pizzaPicker.size} se eliminan)`}
-              </button>
-            </div>
-          </div>
         </div>
       )}
 

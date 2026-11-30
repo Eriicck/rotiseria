@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo, useRef, useCallback, useSyncExtern
 import { initializeApp, getApps } from "firebase/app";
 import { getFirestore, collection, onSnapshot, doc } from 'firebase/firestore';
 import { Reveal, useToast } from './ui.jsx';
+import { curarMenu } from './menu.js';
 
 /* ============================================================
    CONFIGURACIÓN
@@ -202,6 +203,8 @@ export default function App({ initialProducts = [], initialCategories = [], init
   const [categories, setCategories] = useState(initialCategories);
   const [marqueeText, setMarqueeText] = useState(initialMarquee);
   const [isLoading, setIsLoading] = useState(initialProducts.length === 0);
+  // Solo lo que se muestra en la web (ver src/menu.js)
+  const menuProducts = useMemo(() => curarMenu(products), [products]);
 
   const [cart, setCart] = useState([]);
   const cartLoaded = useRef(false);
@@ -280,18 +283,18 @@ export default function App({ initialProducts = [], initialCategories = [], init
 
   /* ---------- Menú agrupado por categoría ---------- */
   const grouped = useMemo(() => {
-    const byCat = categories.map(cat => ({ cat, items: products.filter(p => p.category === cat.id) })).filter(g => g.items.length);
+    const byCat = categories.map(cat => ({ cat, items: menuProducts.filter(p => p.category === cat.id) })).filter(g => g.items.length);
     const known = new Set(categories.map(c => c.id));
-    const orphans = products.filter(p => !known.has(p.category));
+    const orphans = menuProducts.filter(p => !known.has(p.category));
     if (orphans.length) byCat.push({ cat: { id: '_otros', label: 'Otros' }, items: orphans });
     return byCat;
-  }, [categories, products]);
+  }, [categories, menuProducts]);
 
   const searchResults = useMemo(() => {
     const q = searchTerm.trim().toLowerCase();
     if (!q) return null;
-    return products.filter(p => p.name.toLowerCase().includes(q) || (p.description || '').toLowerCase().includes(q));
-  }, [searchTerm, products]);
+    return menuProducts.filter(p => p.name.toLowerCase().includes(q) || (p.description || '').toLowerCase().includes(q));
+  }, [searchTerm, menuProducts]);
 
   // Resalta la categoría que se está viendo
   useEffect(() => {
@@ -678,7 +681,7 @@ export default function App({ initialProducts = [], initialCategories = [], init
         </div>
         <Reveal className="rail lg:grid lg:grid-cols-6 gap-3 md:gap-4 px-4 md:px-8 pb-2 scroll-px-4 md:scroll-px-8">
           {(categories.length ? categories : Array.from({ length: 6 }, (_, i) => ({ id: `sk${i}` }))).map((cat) => {
-            const count = products.filter(p => p.category === cat.id).length;
+            const count = menuProducts.filter(p => p.category === cat.id).length;
             if (!cat.label) return <div key={cat.id} className="shrink-0 w-[42vw] max-w-[190px] sm:w-44 lg:w-auto aspect-[4/5] rounded-2xl bg-stone-200 animate-pulse" />;
             return (
               <div key={cat.id} className="shrink-0 w-[42vw] max-w-[190px] sm:w-44 lg:w-auto lg:max-w-none">
@@ -760,7 +763,7 @@ export default function App({ initialProducts = [], initialCategories = [], init
                     {items.map((p, i) => {
                       const open = expanded[cat.id];
                       // Cerrado: 4 en celular, 6 en tablet/escritorio
-                      const vis = open || i < SHOW_MOBILE ? '' : i < SHOW_DESKTOP ? 'hidden md:block' : 'hidden';
+                      const vis = open || items.length <= SHOW_DESKTOP || i < SHOW_MOBILE ? '' : i < SHOW_DESKTOP ? 'hidden md:block' : 'hidden';
                       return (
                         <Reveal key={p.id} delay={(i % 3) * 70} className={`h-full ${vis}`}>
                           <ProductCard product={p} image={imageFor(p)} qty={qtyOf(p.id)} combos={combosOf(p.id)} onAdd={() => handleAdd(p)} onMinus={() => updateQuantity(p.id, -1)} />
@@ -768,8 +771,8 @@ export default function App({ initialProducts = [], initialCategories = [], init
                       );
                     })}
                   </div>
-                  {items.length > SHOW_MOBILE && (
-                    <div className={`mt-4 flex justify-center ${items.length <= SHOW_DESKTOP && !expanded[cat.id] ? 'md:hidden' : ''}`}>
+                  {items.length > SHOW_DESKTOP && (
+                    <div className="mt-4 flex justify-center">
                       <button type="button" aria-expanded={!!expanded[cat.id]}
                         onClick={() => {
                           const wasOpen = expanded[cat.id];
