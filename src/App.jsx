@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback, useSyncExternalStore } from 'react';
 import { initializeApp, getApps } from "firebase/app";
 import { getFirestore, collection, onSnapshot, doc } from 'firebase/firestore';
-import { Reveal } from './ui.jsx';
+import { Reveal, useToast } from './ui.jsx';
 
 /* ============================================================
    CONFIGURACIÓN
@@ -125,9 +125,9 @@ function CheckoutDialog({ open, onClose, children }) {
   }, [open, onClose]);
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center p-[clamp(1rem,3vw,2rem)]" role="dialog" aria-modal="true" aria-labelledby="checkout-title">
+    <div className="fixed inset-0 z-50 grid place-items-center p-4" role="dialog" aria-modal="true" aria-labelledby="checkout-title">
       <div className="sheet-backdrop absolute inset-0 bg-ink/55 backdrop-blur-[2px]" onClick={onClose} />
-      <div className="toast-in relative w-[min(62rem,100%)] h-[min(42rem,calc(100dvh-4rem))] bg-white rounded-[1.5rem] shadow-2xl overflow-hidden grid grid-cols-[minmax(0,1fr)_minmax(19rem,22rem)]">
+      <div className="toast-in relative w-[min(60rem,100%)] max-h-[calc(100dvh-2rem)] bg-white rounded-[1.25rem] shadow-2xl overflow-hidden flex flex-col">
         {children}
       </div>
     </div>
@@ -189,66 +189,15 @@ function ProductCard({ product, image, qty, combos, onAdd, onMinus }) {
 }
 
 
-/* ============================================================
-   LISTA COMPACTA: para categorías con muchas variantes
-   (pizzas, bebidas). Una foto de cabecera, filas con
-   ingredientes y "ver todas".
-   ============================================================ */
-const COMPACT_MIN = 7;     // desde cuántos productos se usa la lista compacta
-const COMPACT_SHOW = 5;    // cuántos se muestran antes de "Ver todas"
-
-function CompactList({ cat, items, qtyOf, onAdd, onMinus }) {
-  const [open, setOpen] = useState(false);
-  const hidden = items.length - COMPACT_SHOW;
-  return (
-    <div className="grid gap-3 md:gap-4 lg:grid-cols-[minmax(0,16rem)_minmax(0,1fr)] lg:items-start">
-      {/* Banner de la categoría (hace de título de la sección) */}
-      <div className="relative overflow-hidden rounded-2xl bg-stone-800 text-white h-[clamp(6.5rem,15svh,8.5rem)] lg:h-[clamp(16rem,40svh,22rem)] lg:sticky lg:top-[5.5rem]">
-        {cat.image && <img src={cat.image} alt="" loading="lazy" className="absolute inset-0 w-full h-full object-cover" />}
-        <div className="absolute inset-0 bg-gradient-to-r from-stone-900/85 via-stone-900/45 to-stone-900/10 lg:bg-gradient-to-t" />
-        <div className="relative h-full flex flex-col justify-end p-4 md:p-5">
-          <h2 id={`sec-${cat.id}`} className="t-h2 font-display font-extrabold">{cat.label}</h2>
-          <p className="text-[0.8125rem] text-white/75 mt-1">Elegí entre {items.length} opciones</p>
-        </div>
-      </div>
-
-      {/* Lista: 1 columna en celular, 2 en escritorio */}
-      <div className="bg-white rounded-2xl border border-stone-200/80 overflow-hidden">
-        <ul className="md:grid md:grid-cols-2">
-          {items.map((p, i) => {
-            const qty = qtyOf(p.id);
-            const collapsed = !open && i >= COMPACT_SHOW;
-            return (
-              <li key={p.id} className={`${collapsed ? 'hidden md:flex' : 'flex'} items-center gap-3 px-4 py-3 border-b border-stone-100 md:odd:border-r`}>
-                <div className="flex-1 min-w-0">
-                  <p className="font-semibold text-[0.9375rem] leading-snug">{p.name}</p>
-                  {p.description && <p className="text-[0.8125rem] text-ink-muted leading-snug mt-0.5 line-clamp-2">{p.description}</p>}
-                </div>
-                <div className="shrink-0 flex items-center gap-3">
-                  {qty === 0 && <span className="font-bold text-[0.9375rem] tabular-nums">{money(p.price)}</span>}
-                  {qty > 0
-                    ? <Stepper qty={qty} size="sm" onMinus={() => onMinus(p)} onPlus={() => onAdd(p)} />
-                    : <button type="button" onClick={() => onAdd(p)} className="w-9 h-9 rounded-full border border-stone-200 text-rose-500 grid place-items-center hover:bg-rose-500 hover:text-white hover:border-rose-500 active:scale-90 transition-all" aria-label={`Agregar ${p.name}`}><I.Plus size={16} /></button>}
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-        {hidden > 0 && (
-          <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open}
-            className="md:hidden w-full h-12 text-sm font-semibold text-rose-600 hover:bg-rose-50 transition-colors">
-            {open ? 'Ver menos' : `Ver las ${items.length} opciones`}
-          </button>
-        )}
-      </div>
-    </div>
-  );
-}
+// Productos visibles por categoría antes de "Ver todas"
+const SHOW_MOBILE = 4;
+const SHOW_DESKTOP = 6;
 
 /* ============================================================
    APP
    ============================================================ */
 export default function App() {
+  const { confirm, notify } = useToast();
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
   const [marqueeText, setMarqueeText] = useState("");
@@ -258,6 +207,7 @@ export default function App() {
     try { return JSON.parse(localStorage.getItem('alpaso_cart') || '[]'); } catch { return []; }
   });
   const [searchTerm, setSearchTerm] = useState("");
+  const [expanded, setExpanded] = useState({}); // categorías con "Ver todas" abierto
   const [activeCat, setActiveCat] = useState(null);
   const [heroIndex, setHeroIndex] = useState(0);
   const [isCartOpen, setIsCartOpen] = useState(false);
@@ -414,6 +364,20 @@ export default function App() {
 
 
   /* ---------- Piezas del checkout (compartidas celular / escritorio) ---------- */
+  const clearCart = async () => {
+    const ok = await confirm({
+      title: '¿Vaciar el pedido?',
+      message: `Se van a quitar ${cartCount === 1 ? 'el producto' : `los ${cartCount} productos`} que elegiste. Esta acción no se puede deshacer.`,
+      confirmLabel: 'Sí, vaciar',
+      danger: true,
+    });
+    if (!ok) return;
+    setCart([]);
+    setIsCartOpen(false);
+    setCartStep('cart');
+    notify('Vaciaste tu pedido.', 'info');
+  };
+
   const cartItemsList = (
     <ul className="divide-y divide-stone-200/70">
       {cart.map(item => (
@@ -429,42 +393,44 @@ export default function App() {
     </ul>
   );
 
+  const clearButton = (
+    <button type="button" onClick={clearCart} className="inline-flex items-center gap-1.5 h-8 px-2.5 -mr-2.5 rounded-full text-[0.8125rem] font-semibold text-ink-muted hover:text-rose-600 hover:bg-rose-50 transition-colors">
+      <I.Trash size={15} /> Vaciar
+    </button>
+  );
+
   const totalsBlock = (
     <dl className="space-y-1.5 text-[0.875rem]">
       <div className="flex justify-between text-ink-muted"><dt>Productos ({cartCount})</dt><dd className="tabular-nums">{money(cartTotal)}</dd></div>
-      <div className="flex justify-between gap-3 text-ink-muted"><dt>{checkoutData.type === 'delivery' ? 'Envío' : 'Retiro en el local'}</dt><dd className="text-right">{checkoutData.type === 'delivery' ? 'Se confirma por WhatsApp' : 'Sin cargo'}</dd></div>
-      <div className="flex items-baseline justify-between pt-2 mt-1 border-t border-stone-200">
+      <div className="flex justify-between gap-3 text-ink-muted"><dt>{checkoutData.type === 'delivery' ? 'Envío' : 'Retiro en el local'}</dt><dd className="text-right">{checkoutData.type === 'delivery' ? 'A confirmar' : 'Sin cargo'}</dd></div>
+      <div className="flex items-baseline justify-between pt-2.5 mt-1 border-t border-stone-200">
         <dt className="font-semibold text-ink">Total</dt>
         <dd className="sheet-title font-display font-extrabold tabular-nums">{money(cartTotal)}</dd>
       </div>
     </dl>
   );
 
-  const formSection = (n, title, body) => (
-    <section className="pb-5 mb-5 border-b border-stone-100 last:border-0 last:mb-0 last:pb-0">
-      <h3 className="flex items-center gap-2.5 text-[0.9375rem] font-semibold mb-3.5">
-        <span className="w-6 h-6 rounded-full bg-rose-50 text-rose-600 text-[0.75rem] font-bold grid place-items-center tabular-nums">{n}</span>
-        {title}
-      </h3>
-      {body}
-    </section>
-  );
+  const groupLabel = 'block text-[0.6875rem] font-bold uppercase tracking-[0.12em] text-ink-muted mb-2';
 
   const checkoutForm = (
-    <div>
-      {formSection(1, '¿Cómo lo querés?', (
-        <div className="grid grid-cols-2 p-1 bg-stone-100 rounded-2xl">
-          {[['delivery', 'Delivery', I.Bike], ['pickup', 'Retiro', I.Store]].map(([v, l, Ico]) => (
+    <div className="space-y-[clamp(1rem,2.6svh,1.5rem)]">
+      {/* Entrega */}
+      <div>
+        <span className={groupLabel}>Entrega</span>
+        <div className="grid grid-cols-2 p-1 bg-stone-100 rounded-xl">
+          {[['delivery', 'Delivery', I.Bike], ['pickup', 'Retiro en el local', I.Store]].map(([v, l, Ico]) => (
             <button key={v} type="button" onClick={() => setCheckoutData(d => ({ ...d, type: v }))} aria-pressed={checkoutData.type === v}
-              className={`h-[clamp(2.625rem,5.5svh,3rem)] rounded-xl text-[0.875rem] font-semibold inline-flex items-center justify-center gap-2 transition-all ${checkoutData.type === v ? 'bg-white text-ink shadow-sm' : 'text-ink-muted hover:text-ink'}`}>
-              <Ico size={18} /> {l}
+              className={`h-[clamp(2.5rem,5svh,2.75rem)] rounded-lg text-[0.875rem] font-semibold inline-flex items-center justify-center gap-2 transition-all ${checkoutData.type === v ? 'bg-white text-ink shadow-sm' : 'text-ink-muted hover:text-ink'}`}>
+              <Ico size={17} /> {l}
             </button>
           ))}
         </div>
-      ))}
+      </div>
 
-      {formSection(2, 'Tus datos', (
-        <div className="grid gap-4 lg:grid-cols-2">
+      {/* Datos */}
+      <div>
+        <span className={groupLabel}>Tus datos</span>
+        <div className="grid gap-3 sm:grid-cols-2">
           <div>
             <label htmlFor="co-name" className="field-label">Nombre y apellido</label>
             <input id="co-name" className={`field-input ${showErr('name') ? 'has-error' : ''}`} autoComplete="name" placeholder="Juan Pérez" value={checkoutData.name} onChange={setField('name')} />
@@ -473,65 +439,66 @@ export default function App() {
           <div>
             <label htmlFor="co-phone" className="field-label">Teléfono</label>
             <input id="co-phone" type="tel" inputMode="tel" autoComplete="tel" className={`field-input ${showErr('phone') ? 'has-error' : ''}`} placeholder="11 2345-6789" value={checkoutData.phone} onChange={setField('phone')} />
-            {showErr('phone') ? <p className="field-error">{errors.phone}</p> : <p className="field-help">Por si tenemos que avisarte algo.</p>}
+            {showErr('phone') && <p className="field-error">{errors.phone}</p>}
           </div>
         </div>
-      ))}
+      </div>
 
-      {checkoutData.type === 'delivery'
-        ? formSection(3, 'Dirección de entrega', (
-          <div className="grid gap-4">
-            <div className="grid grid-cols-[minmax(0,1fr)_6.5rem] gap-3">
-              <div className="min-w-0">
-                <label htmlFor="co-address" className="field-label">Calle</label>
-                <input id="co-address" className={`field-input ${showErr('address') ? 'has-error' : ''}`} autoComplete="address-line1" placeholder="Av. San Martín" value={checkoutData.address} onChange={setField('address')} />
-              </div>
-              <div className="min-w-0">
-                <label htmlFor="co-number" className="field-label">Altura</label>
-                <input id="co-number" inputMode="numeric" className={`field-input ${showErr('number') ? 'has-error' : ''}`} placeholder="1234" value={checkoutData.number} onChange={setField('number')} />
-              </div>
+      {/* Dirección / retiro */}
+      {checkoutData.type === 'delivery' ? (
+        <div className="animate-fade-in">
+          <span className={groupLabel}>Dirección</span>
+          <div className="grid gap-3 grid-cols-[minmax(0,1fr)_6rem] lg:grid-cols-[minmax(0,1.4fr)_6rem_minmax(0,1fr)]">
+            <div className="min-w-0">
+              <label htmlFor="co-address" className="field-label">Calle</label>
+              <input id="co-address" className={`field-input ${showErr('address') ? 'has-error' : ''}`} autoComplete="address-line1" placeholder="Av. San Martín" value={checkoutData.address} onChange={setField('address')} />
             </div>
-            {(showErr('address') || showErr('number')) && <p className="field-error -mt-2">{errors.address || errors.number}</p>}
-            <div>
+            <div className="min-w-0">
+              <label htmlFor="co-number" className="field-label">Altura</label>
+              <input id="co-number" inputMode="numeric" className={`field-input ${showErr('number') ? 'has-error' : ''}`} placeholder="1234" value={checkoutData.number} onChange={setField('number')} />
+            </div>
+            <div className="min-w-0 col-span-2 lg:col-span-1">
               <label htmlFor="co-cross" className="field-label">Entre calles <span className="font-normal text-ink-muted">(opcional)</span></label>
               <input id="co-cross" className="field-input" placeholder="Belgrano y Moreno" value={checkoutData.crossStreets} onChange={setField('crossStreets')} />
             </div>
           </div>
-        ))
-        : formSection(3, 'Retiro en el local', (
-          <div className="flex gap-3 items-start rounded-xl bg-stone-50 border border-stone-200 p-4 text-[0.875rem]">
-            <I.Store size={20} className="shrink-0 mt-0.5 text-rose-500" />
-            <p className="text-ink-soft">Te avisamos por WhatsApp cuando esté listo para retirar.</p>
-          </div>
-        ))}
-
-      {formSection(4, 'Forma de pago', (
-        <div id="co-paymentMethod" tabIndex={-1} className="focus:outline-none">
-          <div className="grid grid-cols-2 gap-3">
-            {[['efectivo', 'Efectivo', I.Cash], ['mercadopago', 'MercadoPago', I.Card]].map(([v, l, Ico]) => {
-              const on = checkoutData.paymentMethod === v;
-              return (
-                <button key={v} type="button" onClick={() => setCheckoutData(d => ({ ...d, paymentMethod: v }))} aria-pressed={on}
-                  className={`relative h-[clamp(3.25rem,7svh,3.75rem)] rounded-xl border text-left px-3.5 flex items-center gap-2.5 transition-all ${on ? 'border-rose-500 bg-rose-50/60 ring-1 ring-rose-500' : `bg-white ${showErr('paymentMethod') ? 'border-rose-300' : 'border-stone-300'} hover:border-stone-400`}`}>
-                  <Ico size={20} className={on ? 'text-rose-500' : 'text-ink-muted'} />
-                  <span className="text-[0.875rem] font-semibold min-w-0 truncate">{l}</span>
-                  <span className={`ml-auto shrink-0 w-[1.125rem] h-[1.125rem] rounded-full border-2 grid place-items-center ${on ? 'border-rose-500' : 'border-stone-300'}`}>{on && <span className="w-2 h-2 rounded-full bg-rose-500" />}</span>
-                </button>
-              );
-            })}
-          </div>
-          {showErr('paymentMethod') && <p className="field-error">{errors.paymentMethod}</p>}
-          {checkoutData.paymentMethod === 'efectivo' && checkoutData.type === 'delivery' && (
-            <div className="mt-4 animate-fade-in">
-              <label htmlFor="co-cash" className="field-label">¿Con cuánto pagás? <span className="font-normal text-ink-muted">(para el vuelto)</span></label>
-              <div className="relative sm:max-w-[14rem]">
-                <span className="absolute left-4 top-1/2 -translate-y-1/2 text-ink-muted font-semibold">$</span>
-                <input id="co-cash" type="number" inputMode="numeric" className="field-input pl-8" placeholder="10000" value={checkoutData.cashAmount} onChange={setField('cashAmount')} />
-              </div>
-            </div>
-          )}
+          {(showErr('address') || showErr('number')) && <p className="field-error">{errors.address || errors.number}</p>}
         </div>
-      ))}
+      ) : (
+        <div className="flex gap-3 items-center rounded-xl bg-stone-50 border border-stone-200 px-4 py-3 text-[0.875rem] animate-fade-in">
+          <I.Store size={18} className="shrink-0 text-rose-500" />
+          <p className="text-ink-soft">Te avisamos por WhatsApp cuando esté listo para retirar.</p>
+        </div>
+      )}
+
+      {/* Pago */}
+      <div id="co-paymentMethod" tabIndex={-1} className="focus:outline-none">
+        <span className={groupLabel}>Forma de pago</span>
+        <div className="grid grid-cols-2 gap-3">
+          {[['efectivo', 'Efectivo', I.Cash], ['mercadopago', 'MercadoPago', I.Card]].map(([v, l, Ico]) => {
+            const on = checkoutData.paymentMethod === v;
+            return (
+              <button key={v} type="button" onClick={() => setCheckoutData(d => ({ ...d, paymentMethod: v }))} aria-pressed={on}
+                className={`h-[clamp(2.75rem,6svh,3.25rem)] rounded-xl border px-3.5 flex items-center gap-2.5 text-left transition-all ${on ? 'border-rose-500 bg-rose-50/60 ring-1 ring-rose-500' : `bg-white ${showErr('paymentMethod') ? 'border-rose-300' : 'border-stone-300'} hover:border-stone-400`}`}>
+                <span className={`shrink-0 w-[1.125rem] h-[1.125rem] rounded-full border-2 grid place-items-center ${on ? 'border-rose-500' : 'border-stone-300'}`}>{on && <span className="w-2 h-2 rounded-full bg-rose-500" />}</span>
+                <span className="text-[0.875rem] font-semibold min-w-0 truncate">{l}</span>
+                <Ico size={19} className={`ml-auto shrink-0 ${on ? 'text-rose-500' : 'text-ink-muted'}`} />
+              </button>
+            );
+          })}
+        </div>
+        {showErr('paymentMethod') && <p className="field-error">{errors.paymentMethod}</p>}
+        {checkoutData.paymentMethod === 'efectivo' && checkoutData.type === 'delivery' && (
+          <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 animate-fade-in">
+            <label htmlFor="co-cash" className="text-[0.8125rem] font-semibold">¿Con cuánto pagás?</label>
+            <div className="relative w-40">
+              <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-muted font-semibold">$</span>
+              <input id="co-cash" type="number" inputMode="numeric" className="field-input pl-7" placeholder="10000" value={checkoutData.cashAmount} onChange={setField('cashAmount')} />
+            </div>
+            <span className="text-[0.75rem] text-ink-muted">Para llevarte el vuelto</span>
+          </div>
+        )}
+      </div>
     </div>
   );
 
@@ -665,28 +632,41 @@ export default function App() {
             <div className="space-y-[clamp(2.5rem,6svh,4rem)]">
               {grouped.map(({ cat, items }) => (
                 <section key={cat.id} data-cat={cat.id} ref={el => { sectionRefs.current[cat.id] = el; }} className="scroll-mt-[150px] md:scroll-mt-[90px]" aria-labelledby={`sec-${cat.id}`}>
-                  {!(items.length >= COMPACT_MIN && cat.id !== 'empanadas') && <Reveal className="flex items-baseline justify-between gap-4 mb-4">
+                  <Reveal className="flex items-baseline justify-between gap-4 mb-4">
                     <h2 id={`sec-${cat.id}`} className="t-h2 font-display font-extrabold">{cat.label}</h2>
-                    <span className="text-[13px] text-ink-muted tabular-nums">{items.length} {items.length === 1 ? 'opción' : 'opciones'}</span>
-                  </Reveal>}
+                    <span className="text-[0.8125rem] text-ink-muted tabular-nums">{items.length} {items.length === 1 ? 'opción' : 'opciones'}</span>
+                  </Reveal>
                   {cat.id === 'empanadas' && (
-                    <Reveal className="mb-4 flex items-center gap-3 rounded-2xl bg-rose-50 border border-rose-100 px-4 py-3 text-[13px] text-ink">
+                    <Reveal className="mb-4 flex items-center gap-3 rounded-2xl bg-rose-50 border border-rose-100 px-4 py-3 text-[0.8125rem] text-ink">
                       <span className="font-display font-extrabold text-lg text-rose-600">%</span>
                       <span><b>Media docena 10% off</b> y <b>docena 15% off</b>, se aplica solo.</span>
                     </Reveal>
                   )}
-                  {items.length >= COMPACT_MIN && cat.id !== 'empanadas' ? (
-                    <Reveal>
-                      <CompactList cat={cat} items={items} qtyOf={qtyOf} onAdd={handleAdd} onMinus={(p) => updateQuantity(p.id, -1)} />
-                    </Reveal>
-                  ) : (
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 md:gap-4">
-                    {items.map((p, i) => (
-                      <Reveal key={p.id} delay={(i % 3) * 70} className="h-full">
-                        <ProductCard product={p} image={imageFor(p)} qty={qtyOf(p.id)} combos={combosOf(p.id)} onAdd={() => handleAdd(p)} onMinus={() => updateQuantity(p.id, -1)} />
-                      </Reveal>
-                    ))}
+                    {items.map((p, i) => {
+                      const open = expanded[cat.id];
+                      // Cerrado: 4 en celular, 6 en tablet/escritorio
+                      const vis = open || i < SHOW_MOBILE ? '' : i < SHOW_DESKTOP ? 'hidden md:block' : 'hidden';
+                      return (
+                        <Reveal key={p.id} delay={(i % 3) * 70} className={`h-full ${vis}`}>
+                          <ProductCard product={p} image={imageFor(p)} qty={qtyOf(p.id)} combos={combosOf(p.id)} onAdd={() => handleAdd(p)} onMinus={() => updateQuantity(p.id, -1)} />
+                        </Reveal>
+                      );
+                    })}
                   </div>
+                  {items.length > SHOW_MOBILE && (
+                    <div className={`mt-4 flex justify-center ${items.length <= SHOW_DESKTOP && !expanded[cat.id] ? 'md:hidden' : ''}`}>
+                      <button type="button" aria-expanded={!!expanded[cat.id]}
+                        onClick={() => {
+                          const wasOpen = expanded[cat.id];
+                          setExpanded(e => ({ ...e, [cat.id]: !e[cat.id] }));
+                          if (wasOpen) sectionRefs.current[cat.id]?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                        }}
+                        className="h-11 px-6 rounded-full bg-white border border-stone-300 hover:border-ink text-[0.875rem] font-semibold inline-flex items-center gap-2 transition-colors">
+                        {expanded[cat.id] ? 'Ver menos' : `Ver ${(cat.label || '').toLowerCase()} (${items.length})`}
+                        <I.Back size={16} className={`transition-transform ${expanded[cat.id] ? 'rotate-90' : '-rotate-90'}`} />
+                      </button>
+                    </div>
                   )}
                 </section>
               ))}
@@ -750,46 +730,49 @@ export default function App() {
       {/* ---------- CARRITO + CHECKOUT ---------- */}
       {isDesktop ? (
         <CheckoutDialog open={isCartOpen} onClose={closeCart}>
+          {/* Barra superior */}
+          <div className="flex items-center gap-4 px-6 h-16 border-b border-stone-200 shrink-0">
+            <button type="button" onClick={closeCart} className="inline-flex items-center gap-1.5 h-9 pl-2 pr-3.5 -ml-2 rounded-full text-[0.875rem] font-semibold text-ink-soft hover:bg-stone-100 transition-colors">
+              <I.Back size={18} /> Seguir comprando
+            </button>
+            <h2 id="checkout-title" className="flex-1 text-center font-display font-extrabold text-[1.125rem]">Finalizar pedido</h2>
+            <button type="button" onClick={closeCart} className="w-9 h-9 grid place-items-center rounded-full hover:bg-stone-100" aria-label="Cerrar"><I.X size={18} /></button>
+          </div>
+
           {cart.length === 0 ? (
-            <div className="col-span-2 grid place-items-center p-12 text-center">
+            <div className="grid place-items-center p-12 text-center">
               <div>
                 <div className="w-16 h-16 mx-auto rounded-full bg-stone-100 grid place-items-center text-ink-muted"><I.Bag size={26} /></div>
-                <p id="checkout-title" className="font-display font-extrabold text-xl mt-4">Tu pedido está vacío</p>
+                <p className="font-display font-extrabold text-xl mt-4">Tu pedido está vacío</p>
                 <p className="text-ink-muted text-sm mt-1">Sumá algo rico desde el menú.</p>
                 <button onClick={closeCart} className="mt-6 h-11 px-6 rounded-full bg-ink text-white text-sm font-semibold">Ver el menú</button>
               </div>
             </div>
           ) : (
-            <>
-              {/* Columna izquierda: datos */}
-              <div className="flex flex-col min-h-0">
-                <div className="px-8 pt-7 pb-5 border-b border-stone-100">
-                  <p className="text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-rose-500">Finalizar pedido</p>
-                  <h2 id="checkout-title" className="sheet-title font-display font-extrabold mt-1">Datos de entrega</h2>
-                </div>
-                <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-8 py-6">
-                  {checkoutForm}
-                </div>
+            <div className="flex-1 min-h-0 grid grid-cols-[minmax(0,1fr)_minmax(18rem,21rem)]">
+              {/* Datos */}
+              <div className="min-h-0 overflow-y-auto overscroll-contain px-7 py-6">
+                {checkoutForm}
               </div>
 
-              {/* Columna derecha: resumen */}
-              <aside className="flex flex-col min-h-0 bg-stone-50 border-l border-stone-200">
-                <div className="flex items-center justify-between gap-3 px-6 pt-6 pb-2">
-                  <p className="font-display font-extrabold text-lg">Tu pedido <span className="text-ink-muted font-sans font-medium text-sm tabular-nums">({cartCount})</span></p>
-                  <button onClick={closeCart} className="w-9 h-9 grid place-items-center rounded-full bg-white border border-stone-200 hover:bg-stone-100" aria-label="Cerrar"><I.X size={16} /></button>
+              {/* Resumen */}
+              <aside className="min-h-0 flex flex-col bg-stone-50 border-l border-stone-200">
+                <div className="flex items-center justify-between px-6 pt-5 pb-1">
+                  <p className="font-semibold">Tu pedido <span className="text-ink-muted font-normal tabular-nums">({cartCount})</span></p>
+                  {clearButton}
                 </div>
                 <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-6">
                   {cartItemsList}
                 </div>
-                <div className="px-6 pt-4 pb-6 border-t border-stone-200">
+                <div className="px-6 pt-4 pb-5 border-t border-stone-200 bg-stone-50">
                   {totalsBlock}
                   <button onClick={handleCheckout} className="w-full btn-h mt-4 rounded-full bg-wa hover:bg-wa-dark text-white font-bold text-[0.9375rem] inline-flex items-center justify-center gap-2 transition-colors">
                     <I.Wa size={20} /> Enviar pedido por WhatsApp
                   </button>
-                  <p className="text-center text-[0.75rem] text-ink-muted mt-2.5 leading-snug">Se abre WhatsApp con tu pedido listo para enviar.</p>
+                  <p className="text-center text-[0.75rem] text-ink-muted mt-2 leading-snug">Se abre WhatsApp con tu pedido listo para enviar.</p>
                 </div>
               </aside>
-            </>
+            </div>
           )}
         </CheckoutDialog>
       ) : (
@@ -802,6 +785,7 @@ export default function App() {
               <p className="text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-rose-500">Paso {step === 'cart' ? 1 : 2} de 2</p>
               <h2 id="cart-title" className="sheet-title font-display font-extrabold">{step === 'cart' ? 'Tu pedido' : 'Datos de entrega'}</h2>
             </div>
+            {step === 'cart' && cart.length > 0 && <span className="mr-2">{clearButton}</span>}
             <button onClick={closeCart} className="w-10 h-10 grid place-items-center rounded-full bg-white border border-stone-200 hover:bg-stone-100" aria-label="Cerrar"><I.X size={18} /></button>
           </div>
 
@@ -821,9 +805,12 @@ export default function App() {
             <div className="border-t border-stone-200 bg-white sheet-px pt-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
               {totalsBlock}
               {step === 'cart' ? (
-                <button onClick={() => { setTriedSubmit(false); setCartStep('details'); }} className="w-full btn-h mt-3 rounded-full bg-ink hover:bg-ink-soft text-white font-semibold text-[0.9375rem] inline-flex items-center justify-center gap-2 transition-colors">
-                  Continuar <I.Arrow size={18} />
-                </button>
+                <>
+                  <button onClick={() => { setTriedSubmit(false); setCartStep('details'); }} className="w-full btn-h mt-3 rounded-full bg-ink hover:bg-ink-soft text-white font-semibold text-[0.9375rem] inline-flex items-center justify-center gap-2 transition-colors">
+                    Continuar <I.Arrow size={18} />
+                  </button>
+                  <button onClick={closeCart} className="w-full h-11 mt-1 text-[0.875rem] font-semibold text-ink-soft hover:text-ink">Seguir comprando</button>
+                </>
               ) : (
                 <>
                   <button onClick={handleCheckout} className="w-full btn-h mt-3 rounded-full bg-wa hover:bg-wa-dark text-white font-bold text-[0.9375rem] inline-flex items-center justify-center gap-2 transition-colors">
