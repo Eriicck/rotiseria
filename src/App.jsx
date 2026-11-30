@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback, useSyncExternalStore } from 'react';
 import { initializeApp, getApps } from "firebase/app";
 import { getFirestore, collection, onSnapshot, doc } from 'firebase/firestore';
 import { Reveal } from './ui.jsx';
@@ -96,6 +96,40 @@ function Sheet({ open, onClose, side = true, labelledBy, children }) {
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+/* ============================================================
+   ¿ES ESCRITORIO? (escucha cambios de tamaño)
+   ============================================================ */
+function useMediaQuery(query) {
+  return useSyncExternalStore(
+    (cb) => { const m = window.matchMedia(query); m.addEventListener('change', cb); return () => m.removeEventListener('change', cb); },
+    () => window.matchMedia(query).matches,
+    () => false
+  );
+}
+
+/* ============================================================
+   CHECKOUT EN ESCRITORIO: modal centrado de 2 columnas
+   ============================================================ */
+function CheckoutDialog({ open, onClose, children }) {
+  useEffect(() => {
+    if (!open) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKey = (e) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', onKey);
+    return () => { document.body.style.overflow = prev; window.removeEventListener('keydown', onKey); };
+  }, [open, onClose]);
+  if (!open) return null;
+  return (
+    <div className="fixed inset-0 z-50 grid place-items-center p-[clamp(1rem,3vw,2rem)]" role="dialog" aria-modal="true" aria-labelledby="checkout-title">
+      <div className="sheet-backdrop absolute inset-0 bg-ink/55 backdrop-blur-[2px]" onClick={onClose} />
+      <div className="toast-in relative w-[min(62rem,100%)] h-[min(42rem,calc(100dvh-4rem))] bg-white rounded-[1.5rem] shadow-2xl overflow-hidden grid grid-cols-[minmax(0,1fr)_minmax(19rem,22rem)]">
+        {children}
+      </div>
     </div>
   );
 }
@@ -376,6 +410,130 @@ export default function App() {
 
   // Si el carrito queda vacío, se vuelve al paso 1
   const step = cart.length === 0 ? 'cart' : cartStep;
+  const isDesktop = useMediaQuery('(min-width: 768px)');
+
+
+  /* ---------- Piezas del checkout (compartidas celular / escritorio) ---------- */
+  const cartItemsList = (
+    <ul className="divide-y divide-stone-200/70">
+      {cart.map(item => (
+        <li key={item.id} className="flex items-center gap-3 py-3">
+          <img src={imageFor(item)} alt="" className="w-12 h-12 rounded-xl object-cover bg-stone-100 shrink-0" />
+          <div className="flex-1 min-w-0">
+            <p className="font-semibold text-[0.875rem] leading-snug line-clamp-2">{item.name}</p>
+            <p className="text-[0.8125rem] text-ink-muted tabular-nums mt-0.5">{money(item.price * item.quantity)}</p>
+          </div>
+          <Stepper qty={item.quantity} size="sm" dark={false} onMinus={() => updateQuantity(item.id, -1)} onPlus={() => updateQuantity(item.id, 1)} />
+        </li>
+      ))}
+    </ul>
+  );
+
+  const totalsBlock = (
+    <dl className="space-y-1.5 text-[0.875rem]">
+      <div className="flex justify-between text-ink-muted"><dt>Productos ({cartCount})</dt><dd className="tabular-nums">{money(cartTotal)}</dd></div>
+      <div className="flex justify-between gap-3 text-ink-muted"><dt>{checkoutData.type === 'delivery' ? 'Envío' : 'Retiro en el local'}</dt><dd className="text-right">{checkoutData.type === 'delivery' ? 'Se confirma por WhatsApp' : 'Sin cargo'}</dd></div>
+      <div className="flex items-baseline justify-between pt-2 mt-1 border-t border-stone-200">
+        <dt className="font-semibold text-ink">Total</dt>
+        <dd className="sheet-title font-display font-extrabold tabular-nums">{money(cartTotal)}</dd>
+      </div>
+    </dl>
+  );
+
+  const formSection = (n, title, body) => (
+    <section className="pb-5 mb-5 border-b border-stone-100 last:border-0 last:mb-0 last:pb-0">
+      <h3 className="flex items-center gap-2.5 text-[0.9375rem] font-semibold mb-3.5">
+        <span className="w-6 h-6 rounded-full bg-rose-50 text-rose-600 text-[0.75rem] font-bold grid place-items-center tabular-nums">{n}</span>
+        {title}
+      </h3>
+      {body}
+    </section>
+  );
+
+  const checkoutForm = (
+    <div>
+      {formSection(1, '¿Cómo lo querés?', (
+        <div className="grid grid-cols-2 p-1 bg-stone-100 rounded-2xl">
+          {[['delivery', 'Delivery', I.Bike], ['pickup', 'Retiro', I.Store]].map(([v, l, Ico]) => (
+            <button key={v} type="button" onClick={() => setCheckoutData(d => ({ ...d, type: v }))} aria-pressed={checkoutData.type === v}
+              className={`h-[clamp(2.625rem,5.5svh,3rem)] rounded-xl text-[0.875rem] font-semibold inline-flex items-center justify-center gap-2 transition-all ${checkoutData.type === v ? 'bg-white text-ink shadow-sm' : 'text-ink-muted hover:text-ink'}`}>
+              <Ico size={18} /> {l}
+            </button>
+          ))}
+        </div>
+      ))}
+
+      {formSection(2, 'Tus datos', (
+        <div className="grid gap-4 lg:grid-cols-2">
+          <div>
+            <label htmlFor="co-name" className="field-label">Nombre y apellido</label>
+            <input id="co-name" className={`field-input ${showErr('name') ? 'has-error' : ''}`} autoComplete="name" placeholder="Juan Pérez" value={checkoutData.name} onChange={setField('name')} />
+            {showErr('name') && <p className="field-error">{errors.name}</p>}
+          </div>
+          <div>
+            <label htmlFor="co-phone" className="field-label">Teléfono</label>
+            <input id="co-phone" type="tel" inputMode="tel" autoComplete="tel" className={`field-input ${showErr('phone') ? 'has-error' : ''}`} placeholder="11 2345-6789" value={checkoutData.phone} onChange={setField('phone')} />
+            {showErr('phone') ? <p className="field-error">{errors.phone}</p> : <p className="field-help">Por si tenemos que avisarte algo.</p>}
+          </div>
+        </div>
+      ))}
+
+      {checkoutData.type === 'delivery'
+        ? formSection(3, 'Dirección de entrega', (
+          <div className="grid gap-4">
+            <div className="grid grid-cols-[minmax(0,1fr)_6.5rem] gap-3">
+              <div className="min-w-0">
+                <label htmlFor="co-address" className="field-label">Calle</label>
+                <input id="co-address" className={`field-input ${showErr('address') ? 'has-error' : ''}`} autoComplete="address-line1" placeholder="Av. San Martín" value={checkoutData.address} onChange={setField('address')} />
+              </div>
+              <div className="min-w-0">
+                <label htmlFor="co-number" className="field-label">Altura</label>
+                <input id="co-number" inputMode="numeric" className={`field-input ${showErr('number') ? 'has-error' : ''}`} placeholder="1234" value={checkoutData.number} onChange={setField('number')} />
+              </div>
+            </div>
+            {(showErr('address') || showErr('number')) && <p className="field-error -mt-2">{errors.address || errors.number}</p>}
+            <div>
+              <label htmlFor="co-cross" className="field-label">Entre calles <span className="font-normal text-ink-muted">(opcional)</span></label>
+              <input id="co-cross" className="field-input" placeholder="Belgrano y Moreno" value={checkoutData.crossStreets} onChange={setField('crossStreets')} />
+            </div>
+          </div>
+        ))
+        : formSection(3, 'Retiro en el local', (
+          <div className="flex gap-3 items-start rounded-xl bg-stone-50 border border-stone-200 p-4 text-[0.875rem]">
+            <I.Store size={20} className="shrink-0 mt-0.5 text-rose-500" />
+            <p className="text-ink-soft">Te avisamos por WhatsApp cuando esté listo para retirar.</p>
+          </div>
+        ))}
+
+      {formSection(4, 'Forma de pago', (
+        <div id="co-paymentMethod" tabIndex={-1} className="focus:outline-none">
+          <div className="grid grid-cols-2 gap-3">
+            {[['efectivo', 'Efectivo', I.Cash], ['mercadopago', 'MercadoPago', I.Card]].map(([v, l, Ico]) => {
+              const on = checkoutData.paymentMethod === v;
+              return (
+                <button key={v} type="button" onClick={() => setCheckoutData(d => ({ ...d, paymentMethod: v }))} aria-pressed={on}
+                  className={`relative h-[clamp(3.25rem,7svh,3.75rem)] rounded-xl border text-left px-3.5 flex items-center gap-2.5 transition-all ${on ? 'border-rose-500 bg-rose-50/60 ring-1 ring-rose-500' : `bg-white ${showErr('paymentMethod') ? 'border-rose-300' : 'border-stone-300'} hover:border-stone-400`}`}>
+                  <Ico size={20} className={on ? 'text-rose-500' : 'text-ink-muted'} />
+                  <span className="text-[0.875rem] font-semibold min-w-0 truncate">{l}</span>
+                  <span className={`ml-auto shrink-0 w-[1.125rem] h-[1.125rem] rounded-full border-2 grid place-items-center ${on ? 'border-rose-500' : 'border-stone-300'}`}>{on && <span className="w-2 h-2 rounded-full bg-rose-500" />}</span>
+                </button>
+              );
+            })}
+          </div>
+          {showErr('paymentMethod') && <p className="field-error">{errors.paymentMethod}</p>}
+          {checkoutData.paymentMethod === 'efectivo' && checkoutData.type === 'delivery' && (
+            <div className="mt-4 animate-fade-in">
+              <label htmlFor="co-cash" className="field-label">¿Con cuánto pagás? <span className="font-normal text-ink-muted">(para el vuelto)</span></label>
+              <div className="relative sm:max-w-[14rem]">
+                <span className="absolute left-4 top-1/2 -translate-y-1/2 text-ink-muted font-semibold">$</span>
+                <input id="co-cash" type="number" inputMode="numeric" className="field-input pl-8" placeholder="10000" value={checkoutData.cashAmount} onChange={setField('cashAmount')} />
+              </div>
+            </div>
+          )}
+        </div>
+      ))}
+    </div>
+  );
 
   /* ============================================================
      RENDER
@@ -578,7 +736,7 @@ export default function App() {
       {/* ---------- BARRA DEL PEDIDO (abajo) ---------- */}
       <div className="fixed inset-x-0 bottom-0 z-40 pointer-events-none px-3 md:px-8 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         <div className="mx-auto max-w-6xl flex items-end justify-end gap-3">
-          {cart.length > 0 && (
+          {cart.length > 0 && !isCartOpen && (
             <button onClick={openCart} className="pointer-events-auto animate-slide-up h-[clamp(3rem,6.5svh,3.5rem)] pl-1.5 pr-5 rounded-full bg-ink text-white shadow-[0_14px_40px_-10px_rgba(28,25,23,0.6)] inline-flex items-center gap-3 hover:bg-ink-soft transition-colors">
               <span key={cartCount} className="pop w-[2.5rem] h-[2.5rem] rounded-full bg-rose-500 text-white text-sm font-bold grid place-items-center tabular-nums">{cartCount}</span>
               <span className="text-[0.9375rem] font-semibold">Ver pedido</span>
@@ -590,155 +748,94 @@ export default function App() {
       </div>
 
       {/* ---------- CARRITO + CHECKOUT ---------- */}
-      <Sheet open={isCartOpen} onClose={closeCart} labelledBy="cart-title">
-        <div className="flex items-center gap-2 sheet-px pt-2 md:pt-5 pb-3">
-          {step === 'details' && (
-            <button onClick={() => setCartStep('cart')} className="w-10 h-10 -ml-2 grid place-items-center rounded-full hover:bg-stone-200/70" aria-label="Volver al pedido"><I.Back /></button>
-          )}
-          <div className="flex-1 min-w-0">
-            <p className="text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-ink-muted">Paso {step === 'cart' ? 1 : 2} de 2</p>
-            <h2 id="cart-title" className="sheet-title font-display font-extrabold">{step === 'cart' ? 'Tu pedido' : 'Datos de entrega'}</h2>
-          </div>
-          <button onClick={closeCart} className="w-10 h-10 grid place-items-center rounded-full bg-white border border-stone-200 hover:bg-stone-100" aria-label="Cerrar"><I.X size={18} /></button>
-        </div>
-
-        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain sheet-px pb-5">
-          {step === 'cart' ? (
-            cart.length === 0 ? (
-              <div className="text-center py-14">
-                <div className="w-16 h-16 mx-auto rounded-full bg-white border border-stone-200 grid place-items-center text-ink-muted"><I.Bag size={26} /></div>
-                <p className="font-display font-extrabold text-xl mt-4">Tu pedido está vacío</p>
+      {isDesktop ? (
+        <CheckoutDialog open={isCartOpen} onClose={closeCart}>
+          {cart.length === 0 ? (
+            <div className="col-span-2 grid place-items-center p-12 text-center">
+              <div>
+                <div className="w-16 h-16 mx-auto rounded-full bg-stone-100 grid place-items-center text-ink-muted"><I.Bag size={26} /></div>
+                <p id="checkout-title" className="font-display font-extrabold text-xl mt-4">Tu pedido está vacío</p>
                 <p className="text-ink-muted text-sm mt-1">Sumá algo rico desde el menú.</p>
+                <button onClick={closeCart} className="mt-6 h-11 px-6 rounded-full bg-ink text-white text-sm font-semibold">Ver el menú</button>
               </div>
-            ) : (
-              <ul className="bg-white rounded-2xl border border-stone-200 divide-y divide-stone-100">
-                {cart.map(item => (
-                  <li key={item.id} className="flex items-center gap-3 p-3">
-                    <img src={imageFor(item)} alt="" className="w-14 h-14 rounded-xl object-cover bg-stone-100 shrink-0" />
-                    <div className="flex-1 min-w-0">
-                      <p className="font-semibold text-sm leading-snug">{item.name}</p>
-                      <p className="text-sm text-ink-muted tabular-nums mt-0.5">{money(item.price * item.quantity)}</p>
-                    </div>
-                    <Stepper qty={item.quantity} size="sm" dark={false} onMinus={() => updateQuantity(item.id, -1)} onPlus={() => updateQuantity(item.id, 1)} />
-                  </li>
-                ))}
-              </ul>
-            )
+            </div>
           ) : (
-            <div className="space-y-[clamp(1rem,2.5svh,1.5rem)]">
-              {/* Tipo de entrega */}
-              <fieldset>
-                <legend className="field-label">¿Cómo lo querés?</legend>
-                <div className="grid grid-cols-2 p-1 bg-stone-200/70 rounded-2xl">
-                  {[['delivery', 'Delivery', I.Bike], ['pickup', 'Retiro', I.Store]].map(([v, l, Ico]) => (
-                    <button key={v} type="button" onClick={() => setCheckoutData(d => ({ ...d, type: v }))} aria-pressed={checkoutData.type === v}
-                      className={`h-[clamp(2.625rem,5.5svh,3rem)] rounded-xl text-sm font-semibold inline-flex items-center justify-center gap-2 transition-all ${checkoutData.type === v ? 'bg-white text-ink shadow-sm' : 'text-ink-muted hover:text-ink'}`}>
-                      <Ico size={18} /> {l}
-                    </button>
-                  ))}
+            <>
+              {/* Columna izquierda: datos */}
+              <div className="flex flex-col min-h-0">
+                <div className="px-8 pt-7 pb-5 border-b border-stone-100">
+                  <p className="text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-rose-500">Finalizar pedido</p>
+                  <h2 id="checkout-title" className="sheet-title font-display font-extrabold mt-1">Datos de entrega</h2>
                 </div>
-              </fieldset>
-
-              {/* Contacto */}
-              <div className="grid gap-4">
-                <div>
-                  <label htmlFor="co-name" className="field-label">Nombre y apellido</label>
-                  <input id="co-name" className={`field-input ${showErr('name') ? 'has-error' : ''}`} autoComplete="name" placeholder="Juan Pérez" value={checkoutData.name} onChange={setField('name')} />
-                  {showErr('name') && <p className="field-error">{errors.name}</p>}
-                </div>
-                <div>
-                  <label htmlFor="co-phone" className="field-label">Teléfono</label>
-                  <input id="co-phone" type="tel" inputMode="tel" autoComplete="tel" className={`field-input ${showErr('phone') ? 'has-error' : ''}`} placeholder="11 2345-6789" value={checkoutData.phone} onChange={setField('phone')} />
-                  {showErr('phone') ? <p className="field-error">{errors.phone}</p> : <p className="field-help">Por si tenemos que avisarte algo del pedido.</p>}
+                <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-8 py-6">
+                  {checkoutForm}
                 </div>
               </div>
 
-              {/* Dirección */}
-              {checkoutData.type === 'delivery' ? (
-                <div className="grid gap-4 animate-fade-in">
-                  <div className="grid grid-cols-[minmax(0,1fr)_7rem] gap-3">
-                    <div className="min-w-0">
-                      <label htmlFor="co-address" className="field-label">Calle</label>
-                      <input id="co-address" className={`field-input ${showErr('address') ? 'has-error' : ''}`} autoComplete="address-line1" placeholder="Av. San Martín" value={checkoutData.address} onChange={setField('address')} />
-                    </div>
-                    <div className="min-w-0">
-                      <label htmlFor="co-number" className="field-label">Altura</label>
-                      <input id="co-number" inputMode="numeric" className={`field-input ${showErr('number') ? 'has-error' : ''}`} placeholder="1234" value={checkoutData.number} onChange={setField('number')} />
-                    </div>
-                  </div>
-                  {(showErr('address') || showErr('number')) && <p className="field-error -mt-2">{errors.address || errors.number}</p>}
-                  <div>
-                    <label htmlFor="co-cross" className="field-label">Entre calles <span className="font-normal text-ink-muted">(opcional)</span></label>
-                    <input id="co-cross" className="field-input" placeholder="Belgrano y Moreno" value={checkoutData.crossStreets} onChange={setField('crossStreets')} />
-                  </div>
+              {/* Columna derecha: resumen */}
+              <aside className="flex flex-col min-h-0 bg-stone-50 border-l border-stone-200">
+                <div className="flex items-center justify-between gap-3 px-6 pt-6 pb-2">
+                  <p className="font-display font-extrabold text-lg">Tu pedido <span className="text-ink-muted font-sans font-medium text-sm tabular-nums">({cartCount})</span></p>
+                  <button onClick={closeCart} className="w-9 h-9 grid place-items-center rounded-full bg-white border border-stone-200 hover:bg-stone-100" aria-label="Cerrar"><I.X size={16} /></button>
                 </div>
+                <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-6">
+                  {cartItemsList}
+                </div>
+                <div className="px-6 pt-4 pb-6 border-t border-stone-200">
+                  {totalsBlock}
+                  <button onClick={handleCheckout} className="w-full btn-h mt-4 rounded-full bg-wa hover:bg-wa-dark text-white font-bold text-[0.9375rem] inline-flex items-center justify-center gap-2 transition-colors">
+                    <I.Wa size={20} /> Enviar pedido por WhatsApp
+                  </button>
+                  <p className="text-center text-[0.75rem] text-ink-muted mt-2.5 leading-snug">Se abre WhatsApp con tu pedido listo para enviar.</p>
+                </div>
+              </aside>
+            </>
+          )}
+        </CheckoutDialog>
+      ) : (
+        <Sheet open={isCartOpen} onClose={closeCart} labelledBy="cart-title">
+          <div className="flex items-center gap-2 sheet-px pt-1 pb-3">
+            {step === 'details' && (
+              <button onClick={() => setCartStep('cart')} className="w-10 h-10 -ml-2 grid place-items-center rounded-full hover:bg-stone-200/70" aria-label="Volver al pedido"><I.Back /></button>
+            )}
+            <div className="flex-1 min-w-0">
+              <p className="text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-rose-500">Paso {step === 'cart' ? 1 : 2} de 2</p>
+              <h2 id="cart-title" className="sheet-title font-display font-extrabold">{step === 'cart' ? 'Tu pedido' : 'Datos de entrega'}</h2>
+            </div>
+            <button onClick={closeCart} className="w-10 h-10 grid place-items-center rounded-full bg-white border border-stone-200 hover:bg-stone-100" aria-label="Cerrar"><I.X size={18} /></button>
+          </div>
+
+          <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain sheet-px pb-5">
+            {step === 'cart' ? (
+              cart.length === 0 ? (
+                <div className="text-center py-12">
+                  <div className="w-16 h-16 mx-auto rounded-full bg-white border border-stone-200 grid place-items-center text-ink-muted"><I.Bag size={26} /></div>
+                  <p className="font-display font-extrabold text-xl mt-4">Tu pedido está vacío</p>
+                  <p className="text-ink-muted text-sm mt-1">Sumá algo rico desde el menú.</p>
+                </div>
+              ) : <div className="bg-white rounded-2xl border border-stone-200 px-3">{cartItemsList}</div>
+            ) : <div className="bg-white rounded-2xl border border-stone-200 p-4">{checkoutForm}</div>}
+          </div>
+
+          {cart.length > 0 && (
+            <div className="border-t border-stone-200 bg-white sheet-px pt-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+              {totalsBlock}
+              {step === 'cart' ? (
+                <button onClick={() => { setTriedSubmit(false); setCartStep('details'); }} className="w-full btn-h mt-3 rounded-full bg-ink hover:bg-ink-soft text-white font-semibold text-[0.9375rem] inline-flex items-center justify-center gap-2 transition-colors">
+                  Continuar <I.Arrow size={18} />
+                </button>
               ) : (
-                <div className="flex gap-3 items-start rounded-2xl bg-white border border-stone-200 p-4 text-sm animate-fade-in">
-                  <I.Store size={20} className="shrink-0 mt-0.5" />
-                  <p className="text-ink-soft">Te avisamos por WhatsApp cuando esté listo para retirar.</p>
-                </div>
+                <>
+                  <button onClick={handleCheckout} className="w-full btn-h mt-3 rounded-full bg-wa hover:bg-wa-dark text-white font-bold text-[0.9375rem] inline-flex items-center justify-center gap-2 transition-colors">
+                    <I.Wa size={20} /> Enviar pedido por WhatsApp
+                  </button>
+                  <p className="text-center text-[0.75rem] text-ink-muted mt-2">Se abre WhatsApp con tu pedido listo para enviar.</p>
+                </>
               )}
-
-              {/* Pago */}
-              <fieldset id="co-paymentMethod" tabIndex={-1} className="focus:outline-none">
-                <legend className="field-label">¿Cómo pagás?</legend>
-                <div className="grid grid-cols-2 gap-3">
-                  {[['efectivo', 'Efectivo', I.Cash], ['mercadopago', 'MercadoPago', I.Card]].map(([v, l, Ico]) => {
-                    const on = checkoutData.paymentMethod === v;
-                    return (
-                      <button key={v} type="button" onClick={() => setCheckoutData(d => ({ ...d, paymentMethod: v }))} aria-pressed={on}
-                        className={`relative h-[clamp(3.75rem,8svh,4.5rem)] rounded-2xl border-2 text-left px-4 flex flex-col justify-center gap-1 transition-all ${on ? 'border-ink bg-white' : `bg-white ${showErr('paymentMethod') ? 'border-rose-300' : 'border-stone-200'} hover:border-stone-400`}`}>
-                        <Ico size={20} />
-                        <span className="text-sm font-semibold">{l}</span>
-                        {on && <span className="absolute top-2.5 right-2.5 w-5 h-5 rounded-full bg-ink text-white grid place-items-center"><I.Check size={12} /></span>}
-                      </button>
-                    );
-                  })}
-                </div>
-                {showErr('paymentMethod') && <p className="field-error">{errors.paymentMethod}</p>}
-                {checkoutData.paymentMethod === 'efectivo' && checkoutData.type === 'delivery' && (
-                  <div className="mt-4 animate-fade-in">
-                    <label htmlFor="co-cash" className="field-label">¿Con cuánto pagás? <span className="font-normal text-ink-muted">(para llevarte el vuelto)</span></label>
-                    <div className="relative">
-                      <span className="absolute left-4 top-1/2 -translate-y-1/2 text-ink-muted font-semibold">$</span>
-                      <input id="co-cash" type="number" inputMode="numeric" className="field-input pl-8" placeholder="10000" value={checkoutData.cashAmount} onChange={setField('cashAmount')} />
-                    </div>
-                  </div>
-                )}
-              </fieldset>
-
-              {/* Resumen */}
-              <div className="rounded-2xl bg-white border border-stone-200 p-4 text-sm">
-                <p className="font-semibold mb-2">Resumen</p>
-                <ul className="space-y-1 text-ink-muted">
-                  {cart.map(i => <li key={i.id} className="flex justify-between gap-3"><span className="min-w-0 truncate">{i.quantity}× {i.name}</span><span className="tabular-nums shrink-0">{money(i.price * i.quantity)}</span></li>)}
-                </ul>
-              </div>
             </div>
           )}
-        </div>
-
-        {cart.length > 0 && (
-          <div className="border-t border-stone-200 bg-white sheet-px pt-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
-            <div className="flex items-baseline justify-between mb-3">
-              <span className="text-sm text-ink-muted">Total</span>
-              <span className="sheet-title font-display font-extrabold tabular-nums">{money(cartTotal)}</span>
-            </div>
-            {step === 'cart' ? (
-              <button onClick={() => { setTriedSubmit(false); setCartStep('details'); }} className="w-full btn-h rounded-full bg-ink hover:bg-ink-soft text-white font-semibold text-[15px] inline-flex items-center justify-center gap-2 transition-colors">
-                Continuar <I.Arrow size={18} />
-              </button>
-            ) : (
-              <>
-                <button onClick={handleCheckout} className="w-full btn-h rounded-full bg-wa hover:bg-wa-dark text-white font-bold text-[15px] inline-flex items-center justify-center gap-2 transition-colors">
-                  <I.Wa size={20} /> Enviar pedido por WhatsApp
-                </button>
-                <p className="text-center text-[12px] text-ink-muted mt-2">Se abre WhatsApp con tu pedido listo. Solo tenés que tocar enviar.</p>
-              </>
-            )}
-          </div>
-        )}
-      </Sheet>
+        </Sheet>
+      )}
 
       {/* ---------- COMBOS DE EMPANADAS ---------- */}
       <Sheet open={!!empanadaModal} onClose={closeEmpanada} side={false} labelledBy="emp-title">
