@@ -1,5 +1,4 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { db, storage } from './firebase.js';
 import { collection, addDoc, updateDoc, deleteDoc, doc, onSnapshot, setDoc, writeBatch } from 'firebase/firestore';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
@@ -103,7 +102,6 @@ const Icons = {
 };
 
 export default function Admin() {
-  const navigate = useNavigate();
   const { notify, confirm } = useToast();
   const [activeTab, setActiveTab] = useState('products');
   const [products, setProducts] = useState([]);
@@ -292,7 +290,7 @@ export default function Admin() {
     const ok = await confirm({ title: 'Cerrar sesión', message: '¿Querés salir del panel?', confirmLabel: 'Salir' });
     if (ok) {
         localStorage.removeItem('roti_auth');
-        navigate(LOGIN_PATH, { replace: true });
+        window.location.replace(LOGIN_PATH);
     }
   };
 

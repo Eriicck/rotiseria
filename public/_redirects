@@ -1,1 +1,3 @@
-/* /index.html 200
+# Rutas viejas del panel: vuelven al inicio
+/login   /   301
+/admin   /   301

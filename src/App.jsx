@@ -196,16 +196,15 @@ const SHOW_DESKTOP = 6;
 /* ============================================================
    APP
    ============================================================ */
-export default function App() {
+export default function App({ initialProducts = [], initialCategories = [], initialMarquee = '' }) {
   const { confirm, notify } = useToast();
-  const [products, setProducts] = useState([]);
-  const [categories, setCategories] = useState([]);
-  const [marqueeText, setMarqueeText] = useState("");
-  const [isLoading, setIsLoading] = useState(true);
+  const [products, setProducts] = useState(initialProducts);
+  const [categories, setCategories] = useState(initialCategories);
+  const [marqueeText, setMarqueeText] = useState(initialMarquee);
+  const [isLoading, setIsLoading] = useState(initialProducts.length === 0);
 
-  const [cart, setCart] = useState(() => {
-    try { return JSON.parse(localStorage.getItem('alpaso_cart') || '[]'); } catch { return []; }
-  });
+  const [cart, setCart] = useState([]);
+  const cartLoaded = useRef(false);
   const [searchTerm, setSearchTerm] = useState("");
   const [expanded, setExpanded] = useState({}); // categorías con "Ver todas" abierto
   const [activeCat, setActiveCat] = useState(null);
@@ -239,7 +238,17 @@ export default function App() {
     return () => { unsubProd(); unsubCats(); unsubSett(); };
   }, []);
 
+  // El carrito guardado se lee recién en el navegador (la página llega pre-armada desde el servidor)
   useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem('alpaso_cart') || '[]');
+      if (Array.isArray(saved) && saved.length) setCart(saved); // eslint-disable-line react-hooks/set-state-in-effect
+    } catch { /* sin almacenamiento */ }
+    cartLoaded.current = true;
+  }, []);
+
+  useEffect(() => {
+    if (!cartLoaded.current) return;
     try { localStorage.setItem('alpaso_cart', JSON.stringify(cart)); } catch { /* sin almacenamiento */ }
   }, [cart]);
 

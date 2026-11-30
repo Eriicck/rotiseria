@@ -1,5 +1,4 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { ADMIN_PATH } from './routes.js';
 
 // --- ICONOS ---
@@ -18,7 +17,6 @@ export default function Login() {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
   
-  const navigate = useNavigate();
 
   // Simulación de Login Local (Sin conectar Firebase Auth por ahora)
   const handleLogin = (e) => {
@@ -33,7 +31,7 @@ export default function Login() {
         // Guardamos la "llave" en el navegador
         localStorage.setItem('roti_auth', 'true');
         // Redirigimos al panel de control usando React Router
-        navigate(ADMIN_PATH, { replace: true });
+        window.location.replace(ADMIN_PATH);
       } else {
         setError('Usuario o contraseña incorrectos');
         setIsLoading(false);

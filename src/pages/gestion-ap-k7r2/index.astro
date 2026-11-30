@@ -1,0 +1,8 @@
+---
+// Ingreso al panel. El nombre de esta carpeta debe coincidir con PANEL_BASE (src/routes.js).
+import Layout from '../../layouts/Layout.astro';
+import PanelLogin from '../../islands/PanelLogin.jsx';
+---
+<Layout title="Panel | Al Paso" noindex>
+  <PanelLogin client:only="react" />
+</Layout>

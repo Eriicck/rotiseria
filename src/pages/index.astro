@@ -1,0 +1,40 @@
+---
+import Layout from '../layouts/Layout.astro';
+import PublicApp from '../islands/PublicApp.jsx';
+import { initializeApp, getApps } from 'firebase/app';
+import { getFirestore, collection, getDocs, doc, getDoc } from 'firebase/firestore';
+
+// Se ejecuta al publicar (npm run build): la página llega con el menú ya armado.
+// En el navegador la web sigue escuchando a Firebase, así que los cambios del panel
+// se ven al instante sin volver a publicar.
+const firebaseConfig = {
+  apiKey: 'AIzaSyCiymF8VaRWbKexOpM7kLQvwh7PzP2kgkE',
+  authDomain: 'rotiserias-react.firebaseapp.com',
+  projectId: 'rotiserias-react',
+  storageBucket: 'rotiserias-react.firebasestorage.app',
+  messagingSenderId: '113354389545',
+  appId: '1:113354389545:web:b3378a1f9f2116b09b8438',
+};
+
+let initialProducts = [];
+let initialCategories = [];
+let initialMarquee = 'Sabores que enamoran • Envíos a todo el barrio';
+try {
+  const app = getApps().length ? getApps()[0] : initializeApp(firebaseConfig);
+  const db = getFirestore(app);
+  const [prodSnap, catSnap, settSnap] = await Promise.all([
+    getDocs(collection(db, 'products')),
+    getDocs(collection(db, 'categories')),
+    getDoc(doc(db, 'settings', 'main_settings')),
+  ]);
+  initialProducts = prodSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
+  initialCategories = catSnap.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => a.order - b.order);
+  if (settSnap.exists() && settSnap.data().marqueeText) initialMarquee = settSnap.data().marqueeText;
+} catch (err) {
+  // Si Firebase no responde al publicar, la página igual sale y carga el menú en el navegador
+  console.warn('[index] No se pudo leer Firebase al publicar:', err?.message);
+}
+---
+<Layout>
+  <PublicApp client:load initialProducts={initialProducts} initialCategories={initialCategories} initialMarquee={initialMarquee} />
+</Layout>
