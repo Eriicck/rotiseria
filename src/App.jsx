@@ -86,12 +86,12 @@ function Sheet({ open, onClose, side = true, labelledBy, children }) {
     <div className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-labelledby={labelledBy}>
       <div className="sheet-backdrop absolute inset-0 bg-ink/55 backdrop-blur-[2px]" onClick={onClose} />
       {side ? (
-        <div className="sheet-panel sheet-side absolute inset-x-0 bottom-0 max-h-[92dvh] bg-[#fafaf9] rounded-t-[28px] flex flex-col shadow-2xl md:inset-y-0 md:left-auto md:right-0 md:w-[min(460px,100vw)] md:max-h-none md:rounded-none md:rounded-l-[28px]">
+        <div className="sheet-panel sheet-side absolute inset-x-0 bottom-0 max-h-[88dvh] bg-[#fafaf9] rounded-t-[24px] flex flex-col shadow-2xl md:left-auto md:right-4 md:bottom-4 md:w-[min(25rem,calc(100vw-2rem))] md:max-h-[min(46rem,calc(100dvh-2rem))] md:rounded-[24px]">
           {grip}{children}
         </div>
       ) : (
         <div className="absolute inset-0 flex items-end md:items-center md:justify-center md:p-6 pointer-events-none">
-          <div className="sheet-panel pointer-events-auto relative w-full md:w-[440px] max-h-[92dvh] bg-[#fafaf9] rounded-t-[28px] md:rounded-[28px] flex flex-col shadow-2xl">
+          <div className="sheet-panel pointer-events-auto relative w-full md:w-[min(25rem,calc(100vw-3rem))] max-h-[88dvh] bg-[#fafaf9] rounded-t-[24px] md:rounded-[24px] flex flex-col shadow-2xl">
             {grip}{children}
           </div>
         </div>
@@ -165,43 +165,48 @@ const COMPACT_SHOW = 5;    // cuántos se muestran antes de "Ver todas"
 
 function CompactList({ cat, items, qtyOf, onAdd, onMinus }) {
   const [open, setOpen] = useState(false);
-  const visible = open ? items : items.slice(0, COMPACT_SHOW);
   const hidden = items.length - COMPACT_SHOW;
-  const label = (cat.label || '').toLowerCase();
   return (
-    <div className="bg-white rounded-2xl border border-stone-200/80 overflow-hidden">
-      {cat.image && (
-        <div className="relative h-28 sm:h-36">
-          <img src={cat.image} alt="" loading="lazy" className="absolute inset-0 w-full h-full object-cover" />
-          <div className="absolute inset-0 bg-gradient-to-r from-stone-900/70 to-stone-900/0" />
-          <p className="absolute left-4 bottom-3 text-white text-sm font-medium">Elegí el gusto <span className="text-white/70">· {items.length} opciones</span></p>
+    <div className="grid gap-3 md:gap-4 lg:grid-cols-[minmax(0,16rem)_minmax(0,1fr)] lg:items-start">
+      {/* Banner de la categoría (hace de título de la sección) */}
+      <div className="relative overflow-hidden rounded-2xl bg-stone-800 text-white h-[clamp(6.5rem,15svh,8.5rem)] lg:h-[clamp(16rem,40svh,22rem)] lg:sticky lg:top-[5.5rem]">
+        {cat.image && <img src={cat.image} alt="" loading="lazy" className="absolute inset-0 w-full h-full object-cover" />}
+        <div className="absolute inset-0 bg-gradient-to-r from-stone-900/85 via-stone-900/45 to-stone-900/10 lg:bg-gradient-to-t" />
+        <div className="relative h-full flex flex-col justify-end p-4 md:p-5">
+          <h2 id={`sec-${cat.id}`} className="t-h2 font-display font-extrabold">{cat.label}</h2>
+          <p className="text-[0.8125rem] text-white/75 mt-1">Elegí entre {items.length} opciones</p>
         </div>
-      )}
-      <ul className="divide-y divide-stone-100">
-        {visible.map(p => {
-          const qty = qtyOf(p.id);
-          return (
-            <li key={p.id} className="flex items-center gap-3 px-4 py-3.5">
-              <div className="flex-1 min-w-0">
-                <p className="font-semibold text-[15px] leading-snug">{p.name}</p>
-                {p.description && <p className="text-[13px] text-ink-muted leading-snug mt-0.5 line-clamp-2">{p.description}</p>}
-              </div>
-              <span className="font-bold text-[15px] tabular-nums shrink-0">{money(p.price)}</span>
-              <div className="shrink-0 w-[92px] flex justify-end">
-                {qty > 0
-                  ? <Stepper qty={qty} size="sm" onMinus={() => onMinus(p)} onPlus={() => onAdd(p)} />
-                  : <button type="button" onClick={() => onAdd(p)} className="w-9 h-9 rounded-full border border-stone-200 text-rose-500 grid place-items-center hover:bg-rose-500 hover:text-white hover:border-rose-500 active:scale-90 transition-all" aria-label={`Agregar ${p.name}`}><I.Plus size={16} /></button>}
-              </div>
-            </li>
-          );
-        })}
-      </ul>
-      {hidden > 0 && (
-        <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open}
-          className="w-full h-12 border-t border-stone-100 text-sm font-semibold text-rose-600 hover:bg-rose-50 transition-colors">
-          {open ? 'Ver menos' : `Ver todas las ${label} (${items.length})`}
-        </button>
-      )}
+      </div>
+
+      {/* Lista: 1 columna en celular, 2 en escritorio */}
+      <div className="bg-white rounded-2xl border border-stone-200/80 overflow-hidden">
+        <ul className="md:grid md:grid-cols-2">
+          {items.map((p, i) => {
+            const qty = qtyOf(p.id);
+            const collapsed = !open && i >= COMPACT_SHOW;
+            return (
+              <li key={p.id} className={`${collapsed ? 'hidden md:flex' : 'flex'} items-center gap-3 px-4 py-3 border-b border-stone-100 md:odd:border-r`}>
+                <div className="flex-1 min-w-0">
+                  <p className="font-semibold text-[0.9375rem] leading-snug">{p.name}</p>
+                  {p.description && <p className="text-[0.8125rem] text-ink-muted leading-snug mt-0.5 line-clamp-2">{p.description}</p>}
+                </div>
+                <div className="shrink-0 flex items-center gap-3">
+                  {qty === 0 && <span className="font-bold text-[0.9375rem] tabular-nums">{money(p.price)}</span>}
+                  {qty > 0
+                    ? <Stepper qty={qty} size="sm" onMinus={() => onMinus(p)} onPlus={() => onAdd(p)} />
+                    : <button type="button" onClick={() => onAdd(p)} className="w-9 h-9 rounded-full border border-stone-200 text-rose-500 grid place-items-center hover:bg-rose-500 hover:text-white hover:border-rose-500 active:scale-90 transition-all" aria-label={`Agregar ${p.name}`}><I.Plus size={16} /></button>}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+        {hidden > 0 && (
+          <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open}
+            className="md:hidden w-full h-12 text-sm font-semibold text-rose-600 hover:bg-rose-50 transition-colors">
+            {open ? 'Ver menos' : `Ver las ${items.length} opciones`}
+          </button>
+        )}
+      </div>
     </div>
   );
 }
@@ -406,12 +411,9 @@ export default function App() {
             Pizzas, empanadas, milanesas y más. Armá tu pedido acá y lo confirmamos por WhatsApp.
           </p>
           <div className="rise-in flex flex-row gap-2.5 sm:gap-3 mt-6" style={{ '--rise-delay': '240ms' }}>
-            <button onClick={() => menuRef.current?.scrollIntoView({ behavior: 'smooth' })} className="flex-1 sm:flex-none h-12 sm:h-14 px-5 sm:px-8 rounded-full bg-rose-500 hover:bg-rose-400 text-white font-bold text-[15px] inline-flex items-center justify-center gap-2 transition-colors">
+            <button onClick={() => menuRef.current?.scrollIntoView({ behavior: 'smooth' })} className="h-[clamp(2.875rem,6svh,3.5rem)] px-7 sm:px-8 rounded-full bg-rose-500 hover:bg-rose-400 text-white font-bold text-[15px] inline-flex items-center justify-center gap-2 transition-colors">
               Ver el menú <I.Arrow size={18} />
             </button>
-            <a href={WHATSAPP_HELLO} target="_blank" rel="noopener noreferrer" className="flex-1 sm:flex-none h-12 sm:h-14 px-5 sm:px-7 rounded-full border border-white/30 hover:bg-white hover:text-ink font-semibold text-[15px] inline-flex items-center justify-center gap-2 transition-colors">
-              <I.Wa size={18} /> Escribinos
-            </a>
           </div>
           <ul className="rise-in flex flex-wrap gap-x-5 gap-y-2 mt-5 text-[13px] text-white/75" style={{ '--rise-delay': '320ms' }}>
             <li className="inline-flex items-center gap-1.5"><I.Bike size={16} /> Delivery</li>
@@ -505,10 +507,10 @@ export default function App() {
             <div className="space-y-[clamp(2.5rem,6svh,4rem)]">
               {grouped.map(({ cat, items }) => (
                 <section key={cat.id} data-cat={cat.id} ref={el => { sectionRefs.current[cat.id] = el; }} className="scroll-mt-[150px] md:scroll-mt-[90px]" aria-labelledby={`sec-${cat.id}`}>
-                  <Reveal className="flex items-baseline justify-between gap-4 mb-4">
+                  {!(items.length >= COMPACT_MIN && cat.id !== 'empanadas') && <Reveal className="flex items-baseline justify-between gap-4 mb-4">
                     <h2 id={`sec-${cat.id}`} className="t-h2 font-display font-extrabold">{cat.label}</h2>
                     <span className="text-[13px] text-ink-muted tabular-nums">{items.length} {items.length === 1 ? 'opción' : 'opciones'}</span>
-                  </Reveal>
+                  </Reveal>}
                   {cat.id === 'empanadas' && (
                     <Reveal className="mb-4 flex items-center gap-3 rounded-2xl bg-rose-50 border border-rose-100 px-4 py-3 text-[13px] text-ink">
                       <span className="font-display font-extrabold text-lg text-rose-600">%</span>
@@ -516,7 +518,7 @@ export default function App() {
                     </Reveal>
                   )}
                   {items.length >= COMPACT_MIN && cat.id !== 'empanadas' ? (
-                    <Reveal className="max-w-3xl">
+                    <Reveal>
                       <CompactList cat={cat} items={items} qtyOf={qtyOf} onAdd={handleAdd} onMinus={(p) => updateQuantity(p.id, -1)} />
                     </Reveal>
                   ) : (
@@ -577,35 +579,30 @@ export default function App() {
       <div className="fixed inset-x-0 bottom-0 z-40 pointer-events-none px-3 md:px-8 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         <div className="mx-auto max-w-6xl flex items-end justify-end gap-3">
           {cart.length > 0 && (
-            <button onClick={openCart} className="pointer-events-auto animate-slide-up flex-1 sm:flex-none sm:min-w-[360px] h-14 pl-2 pr-5 rounded-full bg-ink text-white shadow-[0_14px_40px_-10px_rgba(27,23,20,0.6)] flex items-center justify-between gap-4 hover:bg-ink-soft transition-colors">
-              <span className="flex items-center gap-3">
-                <span key={cartCount} className="pop w-10 h-10 rounded-full bg-rose-500 text-white font-bold grid place-items-center tabular-nums">{cartCount}</span>
-                <span className="font-semibold text-[15px]">Ver mi pedido</span>
-              </span>
-              <span className="font-bold tabular-nums">{money(cartTotal)}</span>
+            <button onClick={openCart} className="pointer-events-auto animate-slide-up h-[clamp(3rem,6.5svh,3.5rem)] pl-1.5 pr-5 rounded-full bg-ink text-white shadow-[0_14px_40px_-10px_rgba(28,25,23,0.6)] inline-flex items-center gap-3 hover:bg-ink-soft transition-colors">
+              <span key={cartCount} className="pop w-[2.5rem] h-[2.5rem] rounded-full bg-rose-500 text-white text-sm font-bold grid place-items-center tabular-nums">{cartCount}</span>
+              <span className="text-[0.9375rem] font-semibold">Ver pedido</span>
+              <span className="w-px h-5 bg-white/20" aria-hidden="true" />
+              <span className="text-[0.9375rem] font-bold tabular-nums">{money(cartTotal)}</span>
             </button>
           )}
-          <a href={WHATSAPP_HELLO} target="_blank" rel="noopener noreferrer" aria-label={`WhatsApp ${WHATSAPP_DISPLAY}`}
-            className={`pointer-events-auto shrink-0 w-[52px] h-[52px] rounded-full bg-wa text-white grid place-items-center shadow-[0_10px_30px_-8px_rgba(37,211,102,0.6)] hover:scale-105 transition-transform ${cart.length ? 'hidden sm:grid' : ''}`}>
-            <I.Wa size={26} />
-          </a>
         </div>
       </div>
 
       {/* ---------- CARRITO + CHECKOUT ---------- */}
       <Sheet open={isCartOpen} onClose={closeCart} labelledBy="cart-title">
-        <div className="flex items-center gap-2 px-5 md:px-6 pt-2 md:pt-6 pb-4">
+        <div className="flex items-center gap-2 sheet-px pt-2 md:pt-5 pb-3">
           {step === 'details' && (
             <button onClick={() => setCartStep('cart')} className="w-10 h-10 -ml-2 grid place-items-center rounded-full hover:bg-stone-200/70" aria-label="Volver al pedido"><I.Back /></button>
           )}
           <div className="flex-1 min-w-0">
-            <p className="text-[12px] font-semibold uppercase tracking-[0.14em] text-ink-muted">Paso {step === 'cart' ? 1 : 2} de 2</p>
-            <h2 id="cart-title" className="font-display font-extrabold text-2xl leading-tight">{step === 'cart' ? 'Tu pedido' : 'Datos de entrega'}</h2>
+            <p className="text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-ink-muted">Paso {step === 'cart' ? 1 : 2} de 2</p>
+            <h2 id="cart-title" className="sheet-title font-display font-extrabold">{step === 'cart' ? 'Tu pedido' : 'Datos de entrega'}</h2>
           </div>
           <button onClick={closeCart} className="w-10 h-10 grid place-items-center rounded-full bg-white border border-stone-200 hover:bg-stone-100" aria-label="Cerrar"><I.X size={18} /></button>
         </div>
 
-        <div className="flex-1 overflow-y-auto overscroll-contain px-5 md:px-6 pb-6">
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain sheet-px pb-5">
           {step === 'cart' ? (
             cart.length === 0 ? (
               <div className="text-center py-14">
@@ -628,14 +625,14 @@ export default function App() {
               </ul>
             )
           ) : (
-            <div className="space-y-6">
+            <div className="space-y-[clamp(1rem,2.5svh,1.5rem)]">
               {/* Tipo de entrega */}
               <fieldset>
                 <legend className="field-label">¿Cómo lo querés?</legend>
                 <div className="grid grid-cols-2 p-1 bg-stone-200/70 rounded-2xl">
                   {[['delivery', 'Delivery', I.Bike], ['pickup', 'Retiro', I.Store]].map(([v, l, Ico]) => (
                     <button key={v} type="button" onClick={() => setCheckoutData(d => ({ ...d, type: v }))} aria-pressed={checkoutData.type === v}
-                      className={`h-12 rounded-xl text-sm font-semibold inline-flex items-center justify-center gap-2 transition-all ${checkoutData.type === v ? 'bg-white text-ink shadow-sm' : 'text-ink-muted hover:text-ink'}`}>
+                      className={`h-[clamp(2.625rem,5.5svh,3rem)] rounded-xl text-sm font-semibold inline-flex items-center justify-center gap-2 transition-all ${checkoutData.type === v ? 'bg-white text-ink shadow-sm' : 'text-ink-muted hover:text-ink'}`}>
                       <Ico size={18} /> {l}
                     </button>
                   ))}
@@ -690,7 +687,7 @@ export default function App() {
                     const on = checkoutData.paymentMethod === v;
                     return (
                       <button key={v} type="button" onClick={() => setCheckoutData(d => ({ ...d, paymentMethod: v }))} aria-pressed={on}
-                        className={`relative h-[72px] rounded-2xl border-2 text-left px-4 flex flex-col justify-center gap-1 transition-all ${on ? 'border-ink bg-white' : `bg-white ${showErr('paymentMethod') ? 'border-rose-300' : 'border-stone-200'} hover:border-stone-400`}`}>
+                        className={`relative h-[clamp(3.75rem,8svh,4.5rem)] rounded-2xl border-2 text-left px-4 flex flex-col justify-center gap-1 transition-all ${on ? 'border-ink bg-white' : `bg-white ${showErr('paymentMethod') ? 'border-rose-300' : 'border-stone-200'} hover:border-stone-400`}`}>
                         <Ico size={20} />
                         <span className="text-sm font-semibold">{l}</span>
                         {on && <span className="absolute top-2.5 right-2.5 w-5 h-5 rounded-full bg-ink text-white grid place-items-center"><I.Check size={12} /></span>}
@@ -722,18 +719,18 @@ export default function App() {
         </div>
 
         {cart.length > 0 && (
-          <div className="border-t border-stone-200 bg-white px-5 md:px-6 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+          <div className="border-t border-stone-200 bg-white sheet-px pt-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
             <div className="flex items-baseline justify-between mb-3">
               <span className="text-sm text-ink-muted">Total</span>
-              <span className="font-display font-extrabold text-2xl tabular-nums">{money(cartTotal)}</span>
+              <span className="sheet-title font-display font-extrabold tabular-nums">{money(cartTotal)}</span>
             </div>
             {step === 'cart' ? (
-              <button onClick={() => { setTriedSubmit(false); setCartStep('details'); }} className="w-full h-14 rounded-full bg-ink hover:bg-ink-soft text-white font-semibold text-[15px] inline-flex items-center justify-center gap-2 transition-colors">
+              <button onClick={() => { setTriedSubmit(false); setCartStep('details'); }} className="w-full btn-h rounded-full bg-ink hover:bg-ink-soft text-white font-semibold text-[15px] inline-flex items-center justify-center gap-2 transition-colors">
                 Continuar <I.Arrow size={18} />
               </button>
             ) : (
               <>
-                <button onClick={handleCheckout} className="w-full h-14 rounded-full bg-wa hover:bg-wa-dark text-white font-bold text-[15px] inline-flex items-center justify-center gap-2 transition-colors">
+                <button onClick={handleCheckout} className="w-full btn-h rounded-full bg-wa hover:bg-wa-dark text-white font-bold text-[15px] inline-flex items-center justify-center gap-2 transition-colors">
                   <I.Wa size={20} /> Enviar pedido por WhatsApp
                 </button>
                 <p className="text-center text-[12px] text-ink-muted mt-2">Se abre WhatsApp con tu pedido listo. Solo tenés que tocar enviar.</p>
@@ -747,7 +744,7 @@ export default function App() {
       <Sheet open={!!empanadaModal} onClose={closeEmpanada} side={false} labelledBy="emp-title">
         {empanadaModal && (
           <>
-            <div className="flex items-start gap-3 px-5 md:px-6 pt-2 md:pt-6 pb-4">
+            <div className="flex items-start gap-3 sheet-px pt-2 md:pt-6 pb-4">
               <img src={imageFor(empanadaModal)} alt="" className="w-16 h-16 rounded-xl object-cover bg-stone-100 shrink-0" />
               <div className="flex-1 min-w-0">
                 <h2 id="emp-title" className="font-display font-extrabold text-xl leading-tight">{empanadaModal.name}</h2>
@@ -755,7 +752,7 @@ export default function App() {
               </div>
               <button onClick={closeEmpanada} className="w-10 h-10 grid place-items-center rounded-full bg-white border border-stone-200 hover:bg-stone-100" aria-label="Cerrar"><I.X size={18} /></button>
             </div>
-            <div className="px-5 md:px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] space-y-2.5 overflow-y-auto">
+            <div className="sheet-px pb-[max(1.5rem,env(safe-area-inset-bottom))] space-y-2.5 overflow-y-auto">
               <p className="text-sm font-semibold">¿Cuántas querés?</p>
               {EMPANADA_OPTIONS.map(opt => {
                 const full = empanadaModal.price * opt.qty;

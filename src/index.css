@@ -43,7 +43,7 @@
   .field-label { @apply block text-[13px] font-semibold text-ink mb-1.5; }
   .field-input {
     /* text-base en celular: evita el zoom automático del iPhone */
-    @apply w-full h-12 px-4 bg-white border border-stone-300 rounded-xl text-base md:text-[15px] text-ink
+    @apply w-full h-[clamp(2.75rem,6svh,3rem)] px-4 bg-white border border-stone-300 rounded-xl text-base md:text-[15px] text-ink
       placeholder:text-stone-400 transition-colors
       focus:outline-none focus:border-ink focus:ring-4 focus:ring-rose-100;
   }
@@ -109,3 +109,10 @@
   }
   .rise-in, .toast-in, .sheet-panel, .sheet-backdrop, .pop, .animate-marquee { animation: none; }
 }
+
+/* ---------- ESCALA DE LAS HOJAS (carrito / checkout) ----------
+   Todo en rem + clamp() con svh: se achica en pantallas bajas
+   (notebooks, celulares chicos) y crece en las grandes. */
+.sheet-px    { padding-left: clamp(1rem, 4vw, 1.5rem); padding-right: clamp(1rem, 4vw, 1.5rem); }
+.sheet-title { font-size: clamp(1.25rem, 0.9rem + 1.2vw, 1.5rem); line-height: 1.15; }
+.btn-h       { height: clamp(2.875rem, 6.5svh, 3.5rem); }
