@@ -53,9 +53,9 @@ export default function Login() {
       <div className="relative z-10 w-full max-w-[min(28rem,100%)]">
         <div className="rise-in text-center mb-[clamp(1.25rem,4svh,2rem)]">
             <h1 className="font-display font-extrabold text-white tracking-tight text-[clamp(2.4rem,4vw+1rem,3.5rem)] leading-none">
-                AL PASO<span className="text-mostaza-400">.</span>
+                AL PASO<span className="text-rose-500">.</span>
             </h1>
-            <span className="inline-block mt-3 text-[11px] font-bold uppercase tracking-[0.2em] text-ink bg-mostaza-400 px-2.5 py-1 rounded-full">Panel</span>
+            <span className="inline-block mt-3 text-[11px] font-bold uppercase tracking-[0.2em] text-white bg-rose-500 px-2.5 py-1 rounded-full">Panel</span>
             <p className="text-stone-300 text-sm mt-3">Gestión del menú y los precios</p>
         </div>
 
@@ -64,21 +64,21 @@ export default function Login() {
                 <div className="space-y-2">
                     <label htmlFor="lg-user" className="text-[13px] font-semibold text-stone-200 ml-1">Usuario / Email</label>
                     <div className="relative group">
-                        <div className="absolute left-4 top-1/2 -translate-y-1/2 text-stone-400 group-focus-within:text-mostaza-400 transition-colors"><Icons.User /></div>
-                        <input id="lg-user" type="text" autoComplete="username" autoCapitalize="none" placeholder="Tu usuario" className="w-full bg-black/30 border border-white/15 text-white rounded-xl h-12 pl-12 pr-4 focus:outline-none focus:border-mostaza-400 focus:ring-4 focus:ring-mostaza-400/20 transition-all placeholder:text-stone-500 text-base md:text-sm" value={email} onChange={(e) => setEmail(e.target.value)}/>
+                        <div className="absolute left-4 top-1/2 -translate-y-1/2 text-stone-400 group-focus-within:text-rose-500 transition-colors"><Icons.User /></div>
+                        <input id="lg-user" type="text" autoComplete="username" autoCapitalize="none" placeholder="Tu usuario" className="w-full bg-black/30 border border-white/15 text-white rounded-xl h-12 pl-12 pr-4 focus:outline-none focus:border-rose-500 focus:ring-4 focus:ring-rose-500/20 transition-all placeholder:text-stone-500 text-base md:text-sm" value={email} onChange={(e) => setEmail(e.target.value)}/>
                     </div>
                 </div>
                 <div className="space-y-2">
                     <label htmlFor="lg-pass" className="text-[13px] font-semibold text-stone-200 ml-1">Contraseña</label>
                     <div className="relative group">
-                        <div className="absolute left-4 top-1/2 -translate-y-1/2 text-stone-400 group-focus-within:text-mostaza-400 transition-colors"><Icons.Lock /></div>
-                        <input id="lg-pass" autoComplete="current-password" type={showPassword ? "text" : "password"} placeholder="••••••••" className="w-full bg-black/30 border border-white/15 text-white rounded-xl h-12 pl-12 pr-12 focus:outline-none focus:border-mostaza-400 focus:ring-4 focus:ring-mostaza-400/20 transition-all placeholder:text-stone-500 text-base md:text-sm" value={password} onChange={(e) => setPassword(e.target.value)}/>
+                        <div className="absolute left-4 top-1/2 -translate-y-1/2 text-stone-400 group-focus-within:text-rose-500 transition-colors"><Icons.Lock /></div>
+                        <input id="lg-pass" autoComplete="current-password" type={showPassword ? "text" : "password"} placeholder="••••••••" className="w-full bg-black/30 border border-white/15 text-white rounded-xl h-12 pl-12 pr-12 focus:outline-none focus:border-rose-500 focus:ring-4 focus:ring-rose-500/20 transition-all placeholder:text-stone-500 text-base md:text-sm" value={password} onChange={(e) => setPassword(e.target.value)}/>
                         <button type="button" aria-label={showPassword ? "Ocultar contraseña" : "Mostrar contraseña"} onClick={() => setShowPassword(!showPassword)} className="absolute right-4 top-1/2 -translate-y-1/2 text-stone-400 hover:text-white transition-colors focus:outline-none">{showPassword ? <Icons.EyeOff /> : <Icons.Eye />}</button>
                     </div>
                 </div>
-                {error && (<div className="bg-brand-500/10 border border-brand-500/30 rounded-lg p-3 flex items-center gap-2 text-brand-200 text-sm toast-in"><span className="w-1.5 h-1.5 rounded-full bg-brand-500" />{error}</div>)}
-                <button disabled={isLoading} type="submit" className="w-full bg-mostaza-400 text-ink font-bold h-14 rounded-full hover:bg-mostaza-300 active:scale-[0.98] transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2">
-                    {isLoading ? (<div className="w-5 h-5 border-2 border-ink border-t-transparent rounded-full animate-spin" />) : (<>Ingresar <Icons.ArrowRight /></>)}
+                {error && (<div className="bg-rose-500/10 border border-rose-500/30 rounded-lg p-3 flex items-center gap-2 text-rose-200 text-sm toast-in"><span className="w-1.5 h-1.5 rounded-full bg-rose-500" />{error}</div>)}
+                <button disabled={isLoading} type="submit" className="w-full bg-rose-500 text-white font-bold h-14 rounded-full hover:bg-rose-400 active:scale-[0.98] transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2">
+                    {isLoading ? (<div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />) : (<>Ingresar <Icons.ArrowRight /></>)}
                 </button>
             </form>
         </div>

@@ -15,15 +15,15 @@
     html, body { overflow-x: clip; }
   }
   body {
-    @apply bg-[#F7F5F2] text-ink font-sans antialiased;
+    @apply bg-[#fafaf9] text-ink font-sans antialiased;
   }
   h1, h2, h3 { text-wrap: balance; }
-  :focus-visible { outline: 3px solid theme('colors.mostaza.400'); outline-offset: 2px; }
+  :focus-visible { outline: 3px solid theme('colors.rose.400'); outline-offset: 2px; }
 }
 
 @layer components {
   /* Escala fluida: se adapta al ancho y alto de la pantalla */
-  .t-hero   { font-size: clamp(3.6rem, 8vw + 1.5svh, 7.5rem); line-height: 0.9; letter-spacing: -0.03em; }
+  .t-hero   { font-size: clamp(3rem, 6vw + 1svh, 5.5rem); line-height: 0.9; letter-spacing: -0.03em; }
   .t-h2     { font-size: clamp(1.6rem, 1.6vw + 1rem, 2.5rem); line-height: 1.05; letter-spacing: -0.02em; }
   .t-lead   { font-size: clamp(1rem, 0.4vw + 0.9rem, 1.25rem); }
 
@@ -45,10 +45,10 @@
     /* text-base en celular: evita el zoom automático del iPhone */
     @apply w-full h-12 px-4 bg-white border border-stone-300 rounded-xl text-base md:text-[15px] text-ink
       placeholder:text-stone-400 transition-colors
-      focus:outline-none focus:border-ink focus:ring-4 focus:ring-mostaza-200;
+      focus:outline-none focus:border-ink focus:ring-4 focus:ring-rose-100;
   }
-  .field-input.has-error { @apply border-brand-500 focus:ring-brand-100; }
-  .field-error { @apply text-[12px] text-brand-600 mt-1.5 font-medium; }
+  .field-input.has-error { @apply border-rose-500 focus:ring-rose-100; }
+  .field-error { @apply text-[12px] text-rose-600 mt-1.5 font-medium; }
   .field-help  { @apply text-[12px] text-stone-500 mt-1.5; }
 
   /* Compatibilidad con clases anteriores (login) */

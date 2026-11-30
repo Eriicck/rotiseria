@@ -86,12 +86,12 @@ function Sheet({ open, onClose, side = true, labelledBy, children }) {
     <div className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-labelledby={labelledBy}>
       <div className="sheet-backdrop absolute inset-0 bg-ink/55 backdrop-blur-[2px]" onClick={onClose} />
       {side ? (
-        <div className="sheet-panel sheet-side absolute inset-x-0 bottom-0 max-h-[92dvh] bg-[#F7F5F2] rounded-t-[28px] flex flex-col shadow-2xl md:inset-y-0 md:left-auto md:right-0 md:w-[min(460px,100vw)] md:max-h-none md:rounded-none md:rounded-l-[28px]">
+        <div className="sheet-panel sheet-side absolute inset-x-0 bottom-0 max-h-[92dvh] bg-[#fafaf9] rounded-t-[28px] flex flex-col shadow-2xl md:inset-y-0 md:left-auto md:right-0 md:w-[min(460px,100vw)] md:max-h-none md:rounded-none md:rounded-l-[28px]">
           {grip}{children}
         </div>
       ) : (
         <div className="absolute inset-0 flex items-end md:items-center md:justify-center md:p-6 pointer-events-none">
-          <div className="sheet-panel pointer-events-auto relative w-full md:w-[440px] max-h-[92dvh] bg-[#F7F5F2] rounded-t-[28px] md:rounded-[28px] flex flex-col shadow-2xl">
+          <div className="sheet-panel pointer-events-auto relative w-full md:w-[440px] max-h-[92dvh] bg-[#fafaf9] rounded-t-[28px] md:rounded-[28px] flex flex-col shadow-2xl">
             {grip}{children}
           </div>
         </div>
@@ -134,7 +134,7 @@ function ProductCard({ product, image, qty, combos, onAdd, onMinus }) {
           : isEmpanada && <p className="text-[13px] text-ink-muted mt-1">Por unidad, media docena o docena</p>}
         <div className="mt-auto pt-3 flex items-center gap-2 flex-wrap">
           <span className="font-bold text-[15px] tabular-nums">{money(product.price)}</span>
-          {isEmpanada && <span className="text-[11px] font-bold uppercase tracking-wide text-mostaza-700 bg-mostaza-100 px-2 py-0.5 rounded-full">Hasta 15% off</span>}
+          {isEmpanada && <span className="text-[11px] font-bold uppercase tracking-wide text-rose-600 bg-rose-50 px-2 py-0.5 rounded-full">Hasta 15% off</span>}
         </div>
       </div>
       <div className="relative z-[1] shrink-0 w-[104px] h-[104px] sm:w-28 sm:h-28 pointer-events-none">
@@ -143,14 +143,66 @@ function ProductCard({ product, image, qty, combos, onAdd, onMinus }) {
           {!isEmpanada && qty > 0 ? (
             <Stepper qty={qty} size="sm" onMinus={onMinus} onPlus={onAdd} />
           ) : (
-            <button type="button" onClick={onAdd} className="relative w-10 h-10 rounded-full bg-white text-ink border border-stone-200 shadow-md grid place-items-center hover:bg-mostaza-400 hover:border-mostaza-400 active:scale-90 transition-all" aria-label={`Agregar ${product.name}`}>
+            <button type="button" onClick={onAdd} className="relative w-10 h-10 rounded-full bg-white text-rose-500 border border-stone-200 shadow-md grid place-items-center hover:bg-rose-500 hover:text-white hover:border-rose-500 active:scale-90 transition-all" aria-label={`Agregar ${product.name}`}>
               <I.Plus size={18} />
-              {isEmpanada && combos > 0 && <span className="absolute -top-1.5 -right-1.5 min-w-[20px] h-5 px-1 rounded-full bg-brand-500 text-white text-[11px] font-bold grid place-items-center">{combos}</span>}
+              {isEmpanada && combos > 0 && <span className="absolute -top-1.5 -right-1.5 min-w-[20px] h-5 px-1 rounded-full bg-rose-500 text-white text-[11px] font-bold grid place-items-center">{combos}</span>}
             </button>
           )}
         </div>
       </div>
     </article>
+  );
+}
+
+
+/* ============================================================
+   LISTA COMPACTA: para categorías con muchas variantes
+   (pizzas, bebidas). Una foto de cabecera, filas con
+   ingredientes y "ver todas".
+   ============================================================ */
+const COMPACT_MIN = 7;     // desde cuántos productos se usa la lista compacta
+const COMPACT_SHOW = 5;    // cuántos se muestran antes de "Ver todas"
+
+function CompactList({ cat, items, qtyOf, onAdd, onMinus }) {
+  const [open, setOpen] = useState(false);
+  const visible = open ? items : items.slice(0, COMPACT_SHOW);
+  const hidden = items.length - COMPACT_SHOW;
+  const label = (cat.label || '').toLowerCase();
+  return (
+    <div className="bg-white rounded-2xl border border-stone-200/80 overflow-hidden">
+      {cat.image && (
+        <div className="relative h-28 sm:h-36">
+          <img src={cat.image} alt="" loading="lazy" className="absolute inset-0 w-full h-full object-cover" />
+          <div className="absolute inset-0 bg-gradient-to-r from-stone-900/70 to-stone-900/0" />
+          <p className="absolute left-4 bottom-3 text-white text-sm font-medium">Elegí el gusto <span className="text-white/70">· {items.length} opciones</span></p>
+        </div>
+      )}
+      <ul className="divide-y divide-stone-100">
+        {visible.map(p => {
+          const qty = qtyOf(p.id);
+          return (
+            <li key={p.id} className="flex items-center gap-3 px-4 py-3.5">
+              <div className="flex-1 min-w-0">
+                <p className="font-semibold text-[15px] leading-snug">{p.name}</p>
+                {p.description && <p className="text-[13px] text-ink-muted leading-snug mt-0.5 line-clamp-2">{p.description}</p>}
+              </div>
+              <span className="font-bold text-[15px] tabular-nums shrink-0">{money(p.price)}</span>
+              <div className="shrink-0 w-[92px] flex justify-end">
+                {qty > 0
+                  ? <Stepper qty={qty} size="sm" onMinus={() => onMinus(p)} onPlus={() => onAdd(p)} />
+                  : <button type="button" onClick={() => onAdd(p)} className="w-9 h-9 rounded-full border border-stone-200 text-rose-500 grid place-items-center hover:bg-rose-500 hover:text-white hover:border-rose-500 active:scale-90 transition-all" aria-label={`Agregar ${p.name}`}><I.Plus size={16} /></button>}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+      {hidden > 0 && (
+        <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open}
+          className="w-full h-12 border-t border-stone-100 text-sm font-semibold text-rose-600 hover:bg-rose-50 transition-colors">
+          {open ? 'Ver menos' : `Ver todas las ${label} (${items.length})`}
+        </button>
+      )}
+    </div>
   );
 }
 
@@ -324,7 +376,7 @@ export default function App() {
      RENDER
      ============================================================ */
   return (
-    <div className="min-h-dvh bg-[#F7F5F2] text-ink">
+    <div className="min-h-dvh bg-[#fafaf9] text-ink">
 
       {/* ---------- PORTADA ---------- */}
       <header className="relative isolate overflow-hidden bg-ink text-white">
@@ -336,32 +388,32 @@ export default function App() {
 
         {/* Barra superior */}
         <div className="mx-auto max-w-6xl px-4 md:px-8 pt-[max(1rem,env(safe-area-inset-top))] flex items-center justify-between gap-3">
-          <span className="font-display font-extrabold text-xl tracking-tight">AL PASO<span className="text-mostaza-400">.</span></span>
+          <span className="font-display font-extrabold text-xl tracking-tight">AL PASO<span className="text-rose-500">.</span></span>
           <a href={WHATSAPP_HELLO} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 h-10 pl-3 pr-4 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur border border-white/20 text-sm font-semibold transition-colors">
             <I.Wa size={18} className="text-wa" /> <span className="tabular-nums">{WHATSAPP_DISPLAY}</span>
           </a>
         </div>
 
         {/* Mensaje principal */}
-        <div className="mx-auto max-w-6xl px-4 md:px-8 pt-[clamp(3rem,12svh,8rem)] pb-[clamp(2.5rem,8svh,5rem)]">
-          <p className="rise-in inline-flex items-center gap-2 text-[12px] sm:text-[13px] font-bold uppercase tracking-[0.18em] text-mostaza-300">
-            <span className="w-6 h-px bg-mostaza-300" /> Rotisería de barrio
+        <div className="mx-auto max-w-6xl px-4 md:px-8 pt-[clamp(1.75rem,6svh,4rem)] pb-[clamp(1.75rem,5svh,3.25rem)]">
+          <p className="rise-in inline-flex items-center gap-2 text-[12px] sm:text-[13px] font-bold uppercase tracking-[0.18em] text-rose-300">
+            <span className="w-6 h-px bg-rose-300" /> Rotisería de barrio
           </p>
           <h1 className="rise-in t-hero font-display font-extrabold mt-4" style={{ '--rise-delay': '80ms' }}>
-            Al Paso<span className="text-mostaza-400">.</span>
+            Al Paso<span className="text-rose-500">.</span>
           </h1>
-          <p className="rise-in t-lead text-white/85 max-w-[34ch] mt-5 leading-relaxed" style={{ '--rise-delay': '160ms' }}>
+          <p className="rise-in t-lead text-white/85 max-w-[34ch] mt-3 leading-relaxed" style={{ '--rise-delay': '160ms' }}>
             Pizzas, empanadas, milanesas y más. Armá tu pedido acá y lo confirmamos por WhatsApp.
           </p>
-          <div className="rise-in flex flex-col sm:flex-row gap-3 mt-8 max-w-sm sm:max-w-none" style={{ '--rise-delay': '240ms' }}>
-            <button onClick={() => menuRef.current?.scrollIntoView({ behavior: 'smooth' })} className="h-14 px-8 rounded-full bg-mostaza-400 hover:bg-mostaza-300 text-ink font-bold text-[15px] inline-flex items-center justify-center gap-2 transition-colors">
+          <div className="rise-in flex flex-row gap-2.5 sm:gap-3 mt-6" style={{ '--rise-delay': '240ms' }}>
+            <button onClick={() => menuRef.current?.scrollIntoView({ behavior: 'smooth' })} className="flex-1 sm:flex-none h-12 sm:h-14 px-5 sm:px-8 rounded-full bg-rose-500 hover:bg-rose-400 text-white font-bold text-[15px] inline-flex items-center justify-center gap-2 transition-colors">
               Ver el menú <I.Arrow size={18} />
             </button>
-            <a href={WHATSAPP_HELLO} target="_blank" rel="noopener noreferrer" className="h-14 px-7 rounded-full border border-white/30 hover:bg-white hover:text-ink font-semibold text-[15px] inline-flex items-center justify-center gap-2 transition-colors">
+            <a href={WHATSAPP_HELLO} target="_blank" rel="noopener noreferrer" className="flex-1 sm:flex-none h-12 sm:h-14 px-5 sm:px-7 rounded-full border border-white/30 hover:bg-white hover:text-ink font-semibold text-[15px] inline-flex items-center justify-center gap-2 transition-colors">
               <I.Wa size={18} /> Escribinos
             </a>
           </div>
-          <ul className="rise-in flex flex-wrap gap-x-5 gap-y-2 mt-8 text-[13px] text-white/75" style={{ '--rise-delay': '320ms' }}>
+          <ul className="rise-in flex flex-wrap gap-x-5 gap-y-2 mt-5 text-[13px] text-white/75" style={{ '--rise-delay': '320ms' }}>
             <li className="inline-flex items-center gap-1.5"><I.Bike size={16} /> Delivery</li>
             <li className="inline-flex items-center gap-1.5"><I.Store size={16} /> Retiro en el local</li>
             <li className="inline-flex items-center gap-1.5"><I.Card size={16} /> Efectivo o MercadoPago</li>
@@ -370,7 +422,7 @@ export default function App() {
 
         {/* Cinta (se edita desde el admin) */}
         {marqueeText && (
-          <div className="bg-mostaza-400 text-ink overflow-hidden whitespace-nowrap py-2.5 text-[13px] font-bold uppercase tracking-wider">
+          <div className="bg-rose-500 text-white overflow-hidden whitespace-nowrap py-2.5 text-[13px] font-bold uppercase tracking-wider">
             <div className="animate-marquee inline-flex gap-10 pr-10">
               {[...Array(8)].map((_, i) => <span key={i} className="inline-flex items-center gap-10">{marqueeText}<span aria-hidden="true">✦</span></span>)}
             </div>
@@ -395,7 +447,7 @@ export default function App() {
                   {count > 0 && <span className="absolute top-2.5 left-2.5 text-[11px] font-bold bg-white/90 text-ink px-2 py-0.5 rounded-full tabular-nums">{count} {count === 1 ? 'opción' : 'opciones'}</span>}
                   <span className="absolute bottom-3 left-3 right-3 flex items-end justify-between gap-2">
                     <span className="font-display font-extrabold text-white text-lg leading-tight">{cat.label}</span>
-                    <span className="shrink-0 w-8 h-8 rounded-full bg-mostaza-400 text-ink grid place-items-center translate-y-1 opacity-0 group-hover:opacity-100 group-hover:translate-y-0 transition-all"><I.Arrow size={16} /></span>
+                    <span className="shrink-0 w-8 h-8 rounded-full bg-rose-500 text-white grid place-items-center translate-y-1 opacity-0 group-hover:opacity-100 group-hover:translate-y-0 transition-all"><I.Arrow size={16} /></span>
                   </span>
                 </button>
               </div>
@@ -407,13 +459,13 @@ export default function App() {
       {/* ---------- MENÚ ---------- */}
       <section ref={menuRef} className="mt-[clamp(2.5rem,7svh,4.5rem)] scroll-mt-0" aria-label="Menú">
         {/* Barra fija: buscador + categorías */}
-        <div className="sticky top-0 z-30 bg-[#F7F5F2]/90 backdrop-blur-md border-b border-stone-200/80 pt-[env(safe-area-inset-top)]">
+        <div className="sticky top-0 z-30 bg-[#fafaf9]/90 backdrop-blur-md border-b border-stone-200/80 pt-[env(safe-area-inset-top)]">
           <div className="mx-auto max-w-6xl px-4 md:px-8 py-3 flex flex-col md:flex-row md:items-center gap-3">
             <label className="relative md:w-72 shrink-0">
               <span className="sr-only">Buscar en el menú</span>
               <I.Search size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-stone-400 pointer-events-none" />
               <input type="search" placeholder="Buscar: muzza, milanesa…" value={searchTerm} onChange={e => setSearchTerm(e.target.value)}
-                className="w-full h-11 pl-11 pr-10 rounded-full bg-white border border-stone-200 text-base md:text-sm focus:outline-none focus:border-ink focus:ring-4 focus:ring-mostaza-200" />
+                className="w-full h-11 pl-11 pr-10 rounded-full bg-white border border-stone-200 text-base md:text-sm focus:outline-none focus:border-ink focus:ring-4 focus:ring-rose-100" />
               {searchTerm && <button onClick={() => setSearchTerm('')} className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 grid place-items-center rounded-full hover:bg-stone-100" aria-label="Borrar búsqueda"><I.X size={16} /></button>}
             </label>
             <nav ref={chipsRef} className="rail gap-2 -mx-4 px-4 md:mx-0 md:px-0 min-w-0" aria-label="Categorías">
@@ -458,11 +510,16 @@ export default function App() {
                     <span className="text-[13px] text-ink-muted tabular-nums">{items.length} {items.length === 1 ? 'opción' : 'opciones'}</span>
                   </Reveal>
                   {cat.id === 'empanadas' && (
-                    <Reveal className="mb-4 flex items-center gap-3 rounded-2xl bg-mostaza-100 border border-mostaza-200 px-4 py-3 text-[13px] text-ink">
-                      <span className="font-display font-extrabold text-lg text-mostaza-700">%</span>
+                    <Reveal className="mb-4 flex items-center gap-3 rounded-2xl bg-rose-50 border border-rose-100 px-4 py-3 text-[13px] text-ink">
+                      <span className="font-display font-extrabold text-lg text-rose-600">%</span>
                       <span><b>Media docena 10% off</b> y <b>docena 15% off</b>, se aplica solo.</span>
                     </Reveal>
                   )}
+                  {items.length >= COMPACT_MIN && cat.id !== 'empanadas' ? (
+                    <Reveal className="max-w-3xl">
+                      <CompactList cat={cat} items={items} qtyOf={qtyOf} onAdd={handleAdd} onMinus={(p) => updateQuantity(p.id, -1)} />
+                    </Reveal>
+                  ) : (
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 md:gap-4">
                     {items.map((p, i) => (
                       <Reveal key={p.id} delay={(i % 3) * 70} className="h-full">
@@ -470,6 +527,7 @@ export default function App() {
                       </Reveal>
                     ))}
                   </div>
+                  )}
                 </section>
               ))}
             </div>
@@ -480,7 +538,7 @@ export default function App() {
       {/* ---------- CÓMO PEDIR + PIE ---------- */}
       <footer className="bg-ink text-white">
         <div className="mx-auto max-w-6xl px-4 md:px-8 py-[clamp(3rem,9svh,6rem)]">
-          <Reveal as="h2" className="t-h2 font-display font-extrabold max-w-[18ch]">Pedir es fácil<span className="text-mostaza-400">.</span></Reveal>
+          <Reveal as="h2" className="t-h2 font-display font-extrabold max-w-[18ch]">Pedir es fácil<span className="text-rose-500">.</span></Reveal>
           <ol className="grid sm:grid-cols-3 gap-6 sm:gap-8 mt-8">
             {[
               ['Elegí', 'Sumá lo que quieras al pedido desde el menú.'],
@@ -488,7 +546,7 @@ export default function App() {
               ['Enviá', 'Te abrimos WhatsApp con el pedido listo para mandar.'],
             ].map(([t, d], i) => (
               <Reveal as="li" key={t} delay={i * 90} className="border-t border-white/15 pt-5">
-                <span className="font-display font-extrabold text-mostaza-400 text-sm tabular-nums">Paso {i + 1}</span>
+                <span className="font-display font-extrabold text-rose-500 text-sm tabular-nums">Paso {i + 1}</span>
                 <p className="font-display font-extrabold text-2xl mt-1">{t}</p>
                 <p className="text-white/65 text-sm mt-2 leading-relaxed max-w-[32ch]">{d}</p>
               </Reveal>
@@ -497,7 +555,7 @@ export default function App() {
 
           <div className="mt-14 pt-10 border-t border-white/15 grid gap-8 md:grid-cols-[1.4fr_1fr] md:items-end">
             <div>
-              <p className="font-display font-extrabold text-4xl md:text-5xl tracking-tight">AL PASO<span className="text-mostaza-400">.</span></p>
+              <p className="font-display font-extrabold text-4xl md:text-5xl tracking-tight">AL PASO<span className="text-rose-500">.</span></p>
               <p className="text-white/60 text-sm mt-3">Rotisería de barrio. Delivery y retiro en el local.</p>
             </div>
             <div className="flex flex-col sm:flex-row md:justify-end gap-3">
@@ -521,7 +579,7 @@ export default function App() {
           {cart.length > 0 && (
             <button onClick={openCart} className="pointer-events-auto animate-slide-up flex-1 sm:flex-none sm:min-w-[360px] h-14 pl-2 pr-5 rounded-full bg-ink text-white shadow-[0_14px_40px_-10px_rgba(27,23,20,0.6)] flex items-center justify-between gap-4 hover:bg-ink-soft transition-colors">
               <span className="flex items-center gap-3">
-                <span key={cartCount} className="pop w-10 h-10 rounded-full bg-mostaza-400 text-ink font-bold grid place-items-center tabular-nums">{cartCount}</span>
+                <span key={cartCount} className="pop w-10 h-10 rounded-full bg-rose-500 text-white font-bold grid place-items-center tabular-nums">{cartCount}</span>
                 <span className="font-semibold text-[15px]">Ver mi pedido</span>
               </span>
               <span className="font-bold tabular-nums">{money(cartTotal)}</span>
@@ -632,7 +690,7 @@ export default function App() {
                     const on = checkoutData.paymentMethod === v;
                     return (
                       <button key={v} type="button" onClick={() => setCheckoutData(d => ({ ...d, paymentMethod: v }))} aria-pressed={on}
-                        className={`relative h-[72px] rounded-2xl border-2 text-left px-4 flex flex-col justify-center gap-1 transition-all ${on ? 'border-ink bg-white' : `bg-white ${showErr('paymentMethod') ? 'border-brand-300' : 'border-stone-200'} hover:border-stone-400`}`}>
+                        className={`relative h-[72px] rounded-2xl border-2 text-left px-4 flex flex-col justify-center gap-1 transition-all ${on ? 'border-ink bg-white' : `bg-white ${showErr('paymentMethod') ? 'border-rose-300' : 'border-stone-200'} hover:border-stone-400`}`}>
                         <Ico size={20} />
                         <span className="text-sm font-semibold">{l}</span>
                         {on && <span className="absolute top-2.5 right-2.5 w-5 h-5 rounded-full bg-ink text-white grid place-items-center"><I.Check size={12} /></span>}
@@ -709,7 +767,7 @@ export default function App() {
                   }} className="w-full h-16 px-4 rounded-2xl bg-white border border-stone-200 hover:border-ink flex items-center justify-between gap-3 text-left transition-colors active:scale-[0.99]">
                     <span className="flex items-center gap-3">
                       <span className="font-semibold">{opt.label}</span>
-                      {opt.discount > 0 && <span className="text-[11px] font-bold text-mostaza-700 bg-mostaza-100 px-2 py-0.5 rounded-full">{Math.round(opt.discount * 100)}% off</span>}
+                      {opt.discount > 0 && <span className="text-[11px] font-bold text-rose-600 bg-rose-50 px-2 py-0.5 rounded-full">{Math.round(opt.discount * 100)}% off</span>}
                     </span>
                     <span className="flex items-center gap-2">
                       {opt.discount > 0 && <span className="text-xs text-ink-muted line-through tabular-nums">{money(full)}</span>}
