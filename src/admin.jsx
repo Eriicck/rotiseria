@@ -1,8 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { db, storage, auth } from './firebase.js';
+import { db, auth } from './firebase.js';
 import { signOut } from 'firebase/auth';
 import { collection, addDoc, updateDoc, deleteDoc, doc, onSnapshot, setDoc, writeBatch } from 'firebase/firestore';
-import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { useToast } from './ui.jsx';
 import { LOGIN_PATH } from './routes.js';
 
@@ -102,6 +101,52 @@ const Icons = {
   Database: () => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
 };
 
+
+// --- INGREDIENTES TÍPICOS (se usan solo como sugerencia) ---
+const INGREDIENTES_PIZZA = [
+  ['jamon y morrones', 'Salsa de tomate, muzzarella, jamón y morrones'],
+  ['jamon y huevo', 'Salsa de tomate, muzzarella, jamón y huevo duro'],
+  ['jamon y tomate', 'Salsa de tomate, muzzarella, jamón y rodajas de tomate'],
+  ['papas y salchichas', 'Salsa de tomate, muzzarella, papas fritas y salchichas'],
+  ['napolitana', 'Salsa de tomate, muzzarella, rodajas de tomate, ajo y orégano'],
+  ['calabresa', 'Salsa de tomate, muzzarella y longaniza calabresa'],
+  ['anchoas', 'Salsa de tomate, muzzarella y anchoas'],
+  ['muzza', 'Salsa de tomate, muzzarella, orégano y aceitunas'],
+  ['huevo', 'Salsa de tomate, muzzarella y huevo duro'],
+  ['jamon', 'Salsa de tomate, muzzarella y jamón'],
+];
+const normalizar = (t) => (t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+function sugerirIngredientes(nombre) {
+  const n = normalizar(nombre);
+  const hit = INGREDIENTES_PIZZA.find(([clave]) => n.includes(clave));
+  return hit ? hit[1] : '';
+}
+
+// --- CAMPO DE IMAGEN POR LINK, CON VISTA PREVIA ---
+function ImageUrlField({ id, value, onChange, wide = false }) {
+  const [failed, setFailed] = useState(false);
+  const url = (value || '').trim();
+  const valid = /^https?:\/\//i.test(url);
+  return (
+    <div className={wide ? 'space-y-3' : ''}>
+      <label htmlFor={id} className="block text-sm font-bold text-stone-600 mb-2">Foto</label>
+      <div className={`${wide ? 'aspect-[16/9]' : 'aspect-square'} rounded-2xl bg-stone-50 border border-stone-200 overflow-hidden grid place-items-center`}>
+        {valid && !failed
+          ? <img src={url} alt="Vista previa" className="w-full h-full object-cover" onError={() => setFailed(true)} />
+          : <div className="text-stone-400 text-center p-4 text-xs leading-relaxed">
+              <Icons.Upload />
+              <span className="block mt-2">{failed ? 'No se pudo cargar. Revisá que el link sea de una imagen.' : 'Pegá el link de una foto para verla acá'}</span>
+            </div>}
+      </div>
+      <input id={id} type="url" inputMode="url" placeholder="https://..." className="mt-3 w-full p-3 text-base md:text-sm bg-stone-50 border border-stone-200 rounded-xl focus:border-rose-400 focus:outline-none"
+        value={value || ''} onChange={(e) => { setFailed(false); onChange(e.target.value); }} />
+      <p className="text-[11px] text-stone-400 mt-1.5 leading-snug">
+        Tip: en Google Imágenes o Instagram, tocá la foto → "Copiar dirección de imagen" y pegala acá. Si lo dejás vacío se usa la foto de la categoría.
+      </p>
+    </div>
+  );
+}
+
 export default function Admin() {
   const { notify, confirm } = useToast();
   const [activeTab, setActiveTab] = useState('products');
@@ -119,7 +164,6 @@ export default function Admin() {
   const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false);
   const [currentCategory, setCurrentCategory] = useState(null);
   
-  const [fileToUpload, setFileToUpload] = useState(null);
   const [isSaving, setIsSaving] = useState(false);
   const [isSeeding, setIsSeeding] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
@@ -142,13 +186,11 @@ export default function Admin() {
   // --- LÓGICA DE PRODUCTOS ---
   const handleEditProduct = (product) => {
     setCurrentProduct(product);
-    setFileToUpload(null);
     setIsProductModalOpen(true);
   };
 
   const handleCreateProduct = () => {
     setCurrentProduct({ name: '', price: '', category: categories[0]?.id || 'pizzas', description: '', image: '' });
-    setFileToUpload(null);
     setIsProductModalOpen(true);
   };
 
@@ -173,13 +215,7 @@ export default function Admin() {
     e.preventDefault();
     setIsSaving(true);
     try {
-        let imageUrl = currentProduct.image;
-        if (fileToUpload) {
-            const fileRef = ref(storage, `products/${Date.now()}_${fileToUpload.name}`);
-            await uploadBytes(fileRef, fileToUpload);
-            imageUrl = await getDownloadURL(fileRef);
-        }
-        const productData = { ...currentProduct, price: Number(currentProduct.price), image: imageUrl };
+        const productData = { ...currentProduct, price: Number(currentProduct.price), image: (currentProduct.image || '').trim() };
         if (currentProduct.id) {
             await updateDoc(doc(db, "products", currentProduct.id), productData);
         } else {
@@ -197,13 +233,11 @@ export default function Admin() {
   // --- LÓGICA DE CATEGORÍAS ---
   const handleEditCategory = (category) => {
     setCurrentCategory(category);
-    setFileToUpload(null);
     setIsCategoryModalOpen(true);
   };
 
   const handleCreateCategory = () => {
     setCurrentCategory({ id: `cat_${Date.now()}`, label: '', image: '', order: categories.length + 1 });
-    setFileToUpload(null);
     setIsCategoryModalOpen(true);
   };
 
@@ -229,13 +263,7 @@ export default function Admin() {
     e.preventDefault();
     setIsSaving(true);
     try {
-        let imageUrl = currentCategory.image;
-        if (fileToUpload) {
-            const fileRef = ref(storage, `categories/${Date.now()}_${fileToUpload.name}`);
-            await uploadBytes(fileRef, fileToUpload);
-            imageUrl = await getDownloadURL(fileRef);
-        }
-        const categoryData = { ...currentCategory, image: imageUrl };
+        const categoryData = { ...currentCategory, image: (currentCategory.image || '').trim() };
         await setDoc(doc(db, "categories", currentCategory.id), categoryData, { merge: true });
         setIsCategoryModalOpen(false);
         notify('Categoría guardada.', 'success');
@@ -243,6 +271,31 @@ export default function Admin() {
         notify("Error al guardar categoría: " + error.message, 'error', 6000);
     } finally {
         setIsSaving(false);
+    }
+  };
+
+  // --- INGREDIENTES SUGERIDOS PARA PIZZAS ---
+  // Solo completa las pizzas que todavía no tienen ingredientes; después se pueden editar.
+  const pizzasSinIngredientes = products
+    .filter(p => p.category === 'pizzas' && !(p.description || '').trim())
+    .map(p => ({ ...p, sugerido: sugerirIngredientes(p.name) }))
+    .filter(p => p.sugerido);
+
+  const handleSugerirIngredientes = async () => {
+    const lista = pizzasSinIngredientes.map(p => `• ${p.name}: ${p.sugerido}`).join('\n');
+    const ok = await confirm({
+      title: `Cargar ingredientes en ${pizzasSinIngredientes.length} pizzas`,
+      message: `Se completan solo las pizzas sin ingredientes. Después podés editarlos uno por uno.\n\n${lista}`,
+      confirmLabel: 'Cargar',
+    });
+    if (!ok) return;
+    try {
+      const batch = writeBatch(db);
+      pizzasSinIngredientes.forEach(p => batch.update(doc(db, 'products', p.id), { description: p.sugerido }));
+      await batch.commit();
+      notify(`Listo: ${pizzasSinIngredientes.length} pizzas con ingredientes.`, 'success');
+    } catch (error) {
+      notify('No se pudieron guardar: ' + error.message, 'error', 6000);
     }
   };
 
@@ -293,17 +346,6 @@ export default function Admin() {
         await signOut(auth);
         localStorage.removeItem('roti_auth');
         window.location.replace(LOGIN_PATH);
-    }
-  };
-
-  const handleImageChange = (e, isCategory = false) => {
-    if (e.target.files[0]) {
-        setFileToUpload(e.target.files[0]);
-        if(isCategory){
-           setCurrentCategory({ ...currentCategory, image: URL.createObjectURL(e.target.files[0]) });
-        } else {
-           setCurrentProduct({ ...currentProduct, image: URL.createObjectURL(e.target.files[0]) });
-        }
     }
   };
 
@@ -382,7 +424,12 @@ export default function Admin() {
                                 {categories.map(c => <option key={c.id} value={c.id}>{c.label}</option>)}
                             </select>
                         </div>
-                        <div className="flex gap-2">
+                        <div className="flex flex-wrap gap-2">
+                           {pizzasSinIngredientes.length > 0 && (
+                             <button onClick={handleSugerirIngredientes} className="bg-white border border-rose-200 text-rose-600 px-4 py-3 rounded-xl font-bold hover:bg-rose-50 transition-colors shadow-sm text-sm">
+                               Sugerir ingredientes ({pizzasSinIngredientes.length})
+                             </button>
+                           )}
                            <button onClick={handleCreateProduct} className="bg-rose-500 text-white px-6 py-3 rounded-xl font-bold hover:bg-rose-600 transition-colors shadow-sm flex items-center justify-center gap-2 text-sm"><Icons.AdminPlus /> Nuevo</button>
                         </div>
                     </div>
@@ -477,19 +524,7 @@ export default function Admin() {
                 <form onSubmit={handleSaveProduct} className="p-6 md:p-8 overflow-y-auto space-y-6">
                     <div className="flex flex-col md:flex-row gap-6">
                         <div className="w-full md:w-1/3">
-                            <label className="block text-sm font-bold text-stone-600 mb-2">Imagen Local</label>
-                            <div className="aspect-square rounded-2xl bg-stone-50 border-2 border-dashed border-stone-200 flex flex-col items-center justify-center overflow-hidden relative group hover:border-rose-400 transition-colors">
-                                {currentProduct.image && !currentProduct.image.startsWith('http') ? <img src={currentProduct.image} className="w-full h-full object-cover" /> : <div className="text-stone-400 text-center p-4"><Icons.Upload /><span className="text-xs block mt-2">Subir Foto</span></div>}
-                                <input type="file" accept="image/*" className="absolute inset-0 opacity-0 cursor-pointer" onChange={(e) => handleImageChange(e, false)} />
-                                <div className="absolute inset-0 bg-stone-900/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none backdrop-blur-sm"><span className="text-white text-xs font-bold">Cambiar</span></div>
-                            </div>
-                            <div className="mt-4">
-                                <label className="block text-xs font-bold text-stone-500 mb-1">O pega una URL (Link):</label>
-                                <input type="url" placeholder="https://..." className="w-full p-2.5 text-base md:text-xs bg-stone-50 border border-stone-200 rounded-lg focus:border-rose-400 focus:outline-none" value={currentProduct.image} onChange={(e) => { setFileToUpload(null); setCurrentProduct({...currentProduct, image: e.target.value})}} />
-                                {currentProduct.image && currentProduct.image.startsWith('http') && (
-                                   <div className="mt-2 text-xs text-green-600 font-bold flex items-center gap-1"><Icons.Check /> Usando imagen por URL</div>
-                                )}
-                            </div>
+                            <ImageUrlField id="prod-image" value={currentProduct.image} onChange={(v) => setCurrentProduct({ ...currentProduct, image: v })} />
                         </div>
                         <div className="w-full md:w-2/3 space-y-4">
                             <div><label className="block text-sm font-bold text-stone-600 mb-1">Nombre</label><input required type="text" className="w-full p-3 bg-stone-50 border border-stone-200 rounded-xl focus:border-rose-400 focus:outline-none" value={currentProduct.name} onChange={(e) => setCurrentProduct({...currentProduct, name: e.target.value})} /></div>
@@ -528,19 +563,7 @@ export default function Admin() {
                             <label className="block text-sm font-bold text-stone-600 mb-1">Nombre de Categoría</label>
                             <input required type="text" className="w-full p-3 bg-stone-50 border border-stone-200 rounded-xl focus:border-rose-400 focus:outline-none" value={currentCategory.label} onChange={(e) => setCurrentCategory({...currentCategory, label: e.target.value})} />
                         </div>
-                        <div className="flex gap-4 items-center">
-                            <div className="w-32 aspect-square rounded-xl bg-stone-50 border-2 border-dashed border-stone-200 flex flex-col items-center justify-center overflow-hidden relative group">
-                                {currentCategory.image && !currentCategory.image.startsWith('http') ? <img src={currentCategory.image} className="w-full h-full object-cover" /> : <div className="text-stone-400 text-center"><Icons.Upload /></div>}
-                                <input type="file" accept="image/*" className="absolute inset-0 opacity-0 cursor-pointer" onChange={(e) => handleImageChange(e, true)} />
-                            </div>
-                            <div className="flex-1 space-y-2">
-                                <label className="block text-xs font-bold text-stone-500">URL de Imagen (Link):</label>
-                                <input type="url" placeholder="https://..." className="w-full p-3 text-base md:text-sm bg-stone-50 border border-stone-200 rounded-xl focus:border-rose-400 focus:outline-none" value={currentCategory.image} onChange={(e) => { setFileToUpload(null); setCurrentCategory({...currentCategory, image: e.target.value})}} />
-                                {currentCategory.image && currentCategory.image.startsWith('http') && (
-                                   <div className="text-xs text-green-600 font-bold flex items-center gap-1"><Icons.Check /> Link activo</div>
-                                )}
-                            </div>
-                        </div>
+                        <ImageUrlField id="cat-image" value={currentCategory.image} onChange={(v) => setCurrentCategory({ ...currentCategory, image: v })} wide />
                     </div>
                     <div className="pt-4 border-t border-stone-100 flex gap-4">
                         <button type="button" onClick={() => setIsCategoryModalOpen(false)} className="flex-1 py-3 font-bold text-stone-500 hover:bg-stone-50 rounded-xl transition-colors">Cancelar</button>

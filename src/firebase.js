@@ -1,7 +1,6 @@
-import { initializeApp } from "firebase/app";
+import { initializeApp, getApps } from "firebase/app";
 import { getAuth } from "firebase/auth";
 import { getFirestore } from "firebase/firestore";
-import { getStorage } from "firebase/storage";
 
 const firebaseConfig = {
   apiKey: "AIzaSyCiymF8VaRwBkexOpM7kLQvwh7PzP2kgkE",
@@ -13,7 +12,7 @@ const firebaseConfig = {
   measurementId: "G-NPS9SJFNX4"
 };
 
-const app = initializeApp(firebaseConfig);
+// Reusa la app si ya existe (evita el error "duplicate-app")
+const app = getApps().length ? getApps()[0] : initializeApp(firebaseConfig);
 export const auth = getAuth(app);
 export const db = getFirestore(app);
-export const storage = getStorage(app);
