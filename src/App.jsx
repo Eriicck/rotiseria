@@ -384,7 +384,7 @@ export default function App() {
     <div className="min-h-dvh bg-[#fafaf9] text-ink">
 
       {/* ---------- PORTADA ---------- */}
-      <header className="relative isolate overflow-hidden bg-ink text-white">
+      <header className="relative isolate overflow-hidden bg-ink text-white flex flex-col md:min-h-[clamp(32rem,78svh,50rem)]">
         {HERO_IMAGES.map((img, i) => (
           <img key={img} src={img} alt="" fetchPriority={i === 0 ? 'high' : 'low'}
             className={`absolute inset-0 -z-10 w-full h-full object-cover transition-opacity duration-[1500ms] ${i === heroIndex ? 'opacity-55' : 'opacity-0'}`} />
@@ -392,7 +392,7 @@ export default function App() {
         <div className="absolute inset-0 -z-10 bg-[linear-gradient(180deg,rgba(27,23,20,0.55)_0%,rgba(27,23,20,0.25)_40%,rgba(27,23,20,0.92)_100%)]" />
 
         {/* Barra superior */}
-        <div className="mx-auto max-w-6xl px-4 md:px-8 pt-[max(1rem,env(safe-area-inset-top))] flex items-center justify-between gap-3">
+        <div className="w-full mx-auto max-w-6xl px-4 md:px-8 pt-[max(1rem,env(safe-area-inset-top))] flex items-center justify-between gap-3">
           <span className="font-display font-extrabold text-xl tracking-tight">AL PASO<span className="text-rose-500">.</span></span>
           <a href={WHATSAPP_HELLO} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 h-10 pl-3 pr-4 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur border border-white/20 text-sm font-semibold transition-colors">
             <I.Wa size={18} className="text-wa" /> <span className="tabular-nums">{WHATSAPP_DISPLAY}</span>
@@ -400,7 +400,7 @@ export default function App() {
         </div>
 
         {/* Mensaje principal */}
-        <div className="mx-auto max-w-6xl px-4 md:px-8 pt-[clamp(1.75rem,6svh,4rem)] pb-[clamp(1.75rem,5svh,3.25rem)]">
+        <div className="w-full flex-1 flex flex-col justify-center mx-auto max-w-6xl px-4 md:px-8 pt-[clamp(1.75rem,6svh,4rem)] pb-[clamp(2rem,7svh,4.5rem)]">
           <p className="rise-in inline-flex items-center gap-2 text-[12px] sm:text-[13px] font-bold uppercase tracking-[0.18em] text-rose-300">
             <span className="w-6 h-px bg-rose-300" /> Rotisería de barrio
           </p>
