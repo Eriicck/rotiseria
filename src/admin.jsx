@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { db, storage } from './firebase.js';
+import { db, storage, auth } from './firebase.js';
+import { signOut } from 'firebase/auth';
 import { collection, addDoc, updateDoc, deleteDoc, doc, onSnapshot, setDoc, writeBatch } from 'firebase/firestore';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { useToast } from './ui.jsx';
@@ -289,6 +290,7 @@ export default function Admin() {
   const handleLogout = async () => {
     const ok = await confirm({ title: 'Cerrar sesión', message: '¿Querés salir del panel?', confirmLabel: 'Salir' });
     if (ok) {
+        await signOut(auth);
         localStorage.removeItem('roti_auth');
         window.location.replace(LOGIN_PATH);
     }

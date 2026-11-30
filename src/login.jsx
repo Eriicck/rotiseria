@@ -1,5 +1,21 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { signInWithEmailAndPassword, onAuthStateChanged } from 'firebase/auth';
+import { auth } from './firebase.js';
 import { ADMIN_PATH } from './routes.js';
+
+const AUTH_ERRORS = {
+  'auth/invalid-credential': 'Email o contraseña incorrectos.',
+  'auth/wrong-password': 'Email o contraseña incorrectos.',
+  'auth/user-not-found': 'Email o contraseña incorrectos.',
+  'auth/invalid-email': 'El email no es válido.',
+  'auth/missing-password': 'Escribí tu contraseña.',
+  'auth/user-disabled': 'Esta cuenta está deshabilitada.',
+  'auth/too-many-requests': 'Demasiados intentos. Esperá unos minutos.',
+  'auth/network-request-failed': 'Sin conexión. Revisá internet.',
+  'auth/operation-not-allowed': 'El ingreso con email no está activado en Firebase.',
+  'auth/configuration-not-found': 'Firebase Authentication no está activado en este proyecto.',
+  'auth/api-key-not-valid.-please-pass-a-valid-api-key.': 'Firebase Authentication no está activado en este proyecto.',
+};
 
 // --- ICONOS ---
 const Icons = {
@@ -18,25 +34,27 @@ export default function Login() {
   const [error, setError] = useState('');
   
 
-  // Simulación de Login Local (Sin conectar Firebase Auth por ahora)
-  const handleLogin = (e) => {
+  // Si ya hay sesión abierta, entra directo al panel
+  useEffect(() => {
+    const unsub = onAuthStateChanged(auth, (user) => {
+      if (user) window.location.replace(ADMIN_PATH);
+    });
+    return unsub;
+  }, []);
+
+  // Ingreso real con Firebase Authentication (email y contraseña)
+  const handleLogin = async (e) => {
     e.preventDefault();
     setIsLoading(true);
     setError('');
-
-    // Simulamos que está cargando por 1.5 segundos para que se vea profesional
-    setTimeout(() => {
-      // Credenciales fijas para probar (admin / admin)
-      if (email === 'admin' && password === 'admin') {
-        // Guardamos la "llave" en el navegador
-        localStorage.setItem('roti_auth', 'true');
-        // Redirigimos al panel de control usando React Router
-        window.location.replace(ADMIN_PATH);
-      } else {
-        setError('Usuario o contraseña incorrectos');
-        setIsLoading(false);
-      }
-    }, 1500);
+    try {
+      await signInWithEmailAndPassword(auth, email.trim(), password);
+      window.location.replace(ADMIN_PATH);
+    } catch (err) {
+      console.error('Login error:', err.code);
+      setError(AUTH_ERRORS[err.code] || `No se pudo ingresar (${err.code || 'error'}).`);
+      setIsLoading(false);
+    }
   };
 
   return (
@@ -60,10 +78,10 @@ export default function Login() {
         <div className="rise-in bg-ink/70 backdrop-blur-xl border border-white/15 rounded-[28px] p-[clamp(1.25rem,4vw,2rem)] shadow-2xl" style={{ '--rise-delay': '150ms' }}>
             <form onSubmit={handleLogin} className="space-y-5">
                 <div className="space-y-2">
-                    <label htmlFor="lg-user" className="text-[13px] font-semibold text-stone-200 ml-1">Usuario / Email</label>
+                    <label htmlFor="lg-user" className="text-[13px] font-semibold text-stone-200 ml-1">Email</label>
                     <div className="relative group">
                         <div className="absolute left-4 top-1/2 -translate-y-1/2 text-stone-400 group-focus-within:text-rose-500 transition-colors"><Icons.User /></div>
-                        <input id="lg-user" type="text" autoComplete="username" autoCapitalize="none" placeholder="Tu usuario" className="w-full bg-black/30 border border-white/15 text-white rounded-xl h-12 pl-12 pr-4 focus:outline-none focus:border-rose-500 focus:ring-4 focus:ring-rose-500/20 transition-all placeholder:text-stone-500 text-base md:text-sm" value={email} onChange={(e) => setEmail(e.target.value)}/>
+                        <input id="lg-user" type="email" inputMode="email" autoComplete="username" autoCapitalize="none" placeholder="tu@email.com" required className="w-full bg-black/30 border border-white/15 text-white rounded-xl h-12 pl-12 pr-4 focus:outline-none focus:border-rose-500 focus:ring-4 focus:ring-rose-500/20 transition-all placeholder:text-stone-500 text-base md:text-sm" value={email} onChange={(e) => setEmail(e.target.value)}/>
                     </div>
                 </div>
                 <div className="space-y-2">
