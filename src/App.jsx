@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo, useRef, useCallback, useSyncExtern
 import { initializeApp, getApps } from "firebase/app";
 import { getFirestore, collection, onSnapshot, doc } from 'firebase/firestore';
 import { Reveal, useToast } from './ui.jsx';
-import { curarMenu } from './menu.js';
+import { curarMenu, esEmpanadaPorUnidad } from './menu.js';
 
 /* ============================================================
    CONFIGURACIÓN
@@ -158,7 +158,7 @@ function Stepper({ qty, onMinus, onPlus, dark = true, size = 'md' }) {
    TARJETA DE PRODUCTO (horizontal, estilo apps de delivery)
    ============================================================ */
 function ProductCard({ product, image, qty, combos, onAdd, onMinus }) {
-  const isEmpanada = product.category === 'empanadas';
+  const isEmpanada = esEmpanadaPorUnidad(product);
   return (
     <article className="group relative flex gap-4 p-3.5 sm:p-4 bg-white rounded-2xl border border-stone-200/80 hover:border-stone-300 hover:shadow-[0_8px_30px_-12px_rgba(27,23,20,0.25)] transition-all duration-300 h-full">
       <button type="button" onClick={onAdd} className="absolute inset-0 rounded-2xl z-0" aria-label={`Agregar ${product.name}`} />
@@ -325,7 +325,7 @@ export default function App({ initialProducts = [], initialCategories = [], init
   };
 
   const handleAdd = (product) => {
-    if (product.category === 'empanadas') setEmpanadaModal(product);
+    if (esEmpanadaPorUnidad(product)) setEmpanadaModal(product);
     else addToCart(product);
   };
 
