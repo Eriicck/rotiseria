@@ -214,6 +214,7 @@ export default function App() {
   const [cartStep, setCartStep] = useState('cart'); // cart | details
   const [empanadaModal, setEmpanadaModal] = useState(null);
   const [triedSubmit, setTriedSubmit] = useState(false);
+  const [coStep, setCoStep] = useState(0); // paso del checkout
   const [checkoutData, setCheckoutData] = useState({
     type: 'delivery', paymentMethod: '', cashAmount: '', name: '', phone: '', address: '', number: '', crossStreets: ''
   });
@@ -324,17 +325,44 @@ export default function App() {
     address: checkoutData.type === 'delivery' && !checkoutData.address.trim() ? 'Falta la calle.' : '',
     number: checkoutData.type === 'delivery' && !checkoutData.number.trim() ? 'Falta la altura.' : '',
     paymentMethod: !checkoutData.paymentMethod ? 'Elegí cómo vas a pagar.' : '',
+    cashAmount: checkoutData.paymentMethod === 'efectivo' && checkoutData.type === 'delivery' && checkoutData.cashAmount && Number(checkoutData.cashAmount) < cartTotal
+      ? `Tiene que ser igual o mayor al total (${money(cartTotal)}).` : '',
   };
   const hasErrors = Object.values(errors).some(Boolean);
   const showErr = (k) => triedSubmit && errors[k];
   const setField = (k) => (e) => setCheckoutData(d => ({ ...d, [k]: e.target.value }));
 
+  // Pasos del checkout: se piden los datos de a poco
+  const coSteps = [
+    { key: 'entrega', label: 'Entrega', fields: [] },
+    { key: 'datos', label: 'Tus datos', fields: ['name', 'phone'] },
+    ...(checkoutData.type === 'delivery' ? [{ key: 'direccion', label: 'Dirección', fields: ['address', 'number'] }] : []),
+    { key: 'pago', label: 'Pago', fields: ['paymentMethod', 'cashAmount'] },
+    { key: 'confirmar', label: 'Confirmar', fields: [] },
+  ];
+  const coIndex = Math.min(coStep, coSteps.length - 1);
+  const coCurrent = coSteps[coIndex];
+  const isLastCoStep = coIndex === coSteps.length - 1;
+  const stepHasErrors = (st) => st.fields.some(f => errors[f]);
+
+  const goCoStep = (i) => { setTriedSubmit(false); setCoStep(Math.max(0, Math.min(i, coSteps.length - 1))); };
+  const nextCoStep = () => {
+    if (stepHasErrors(coCurrent)) {
+      setTriedSubmit(true);
+      const first = coCurrent.fields.find(f => errors[f]);
+      document.getElementById(`co-${first}`)?.focus();
+      return;
+    }
+    goCoStep(coIndex + 1);
+  };
+  const prevCoStep = () => goCoStep(coIndex - 1);
+  const coStepIndexOf = (key) => coSteps.findIndex(st => st.key === key);
+
   const handleCheckout = () => {
-    setTriedSubmit(true);
     if (hasErrors) {
-      const first = Object.keys(errors).find(k => errors[k]);
-      document.getElementById(`co-${first}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      document.getElementById(`co-${first}`)?.focus({ preventScroll: true });
+      const bad = coSteps.findIndex(stepHasErrors);
+      setCoStep(bad >= 0 ? bad : 0);
+      setTriedSubmit(true);
       return;
     }
     const { type, paymentMethod, cashAmount, name, phone, address, number, crossStreets } = checkoutData;
@@ -355,6 +383,7 @@ export default function App() {
   };
 
   const openCart = () => { setCartStep('cart'); setIsCartOpen(true); };
+  const startCheckout = () => { setTriedSubmit(false); setCartStep('details'); };
   const closeCart = useCallback(() => setIsCartOpen(false), []);
   const closeEmpanada = useCallback(() => setEmpanadaModal(null), []);
 
@@ -410,97 +439,173 @@ export default function App() {
     </dl>
   );
 
-  const groupLabel = 'block text-[0.6875rem] font-bold uppercase tracking-[0.12em] text-ink-muted mb-2';
+  const fieldErr = (k) => showErr(k) && <p className="field-error">{errors[k]}</p>;
+  const stepTitle = (title, hint) => (
+    <div className="mb-[clamp(1rem,2.5svh,1.5rem)]">
+      <h3 className="font-display font-extrabold text-[clamp(1.15rem,0.9rem+0.8vw,1.35rem)] leading-tight">{title}</h3>
+      {hint && <p className="text-[0.8125rem] text-ink-muted mt-1">{hint}</p>}
+    </div>
+  );
 
-  const checkoutForm = (
-    <div className="space-y-[clamp(1rem,2.6svh,1.5rem)]">
-      {/* Entrega */}
-      <div>
-        <span className={groupLabel}>Entrega</span>
-        <div className="grid grid-cols-2 p-1 bg-stone-100 rounded-xl">
-          {[['delivery', 'Delivery', I.Bike], ['pickup', 'Retiro en el local', I.Store]].map(([v, l, Ico]) => (
-            <button key={v} type="button" onClick={() => setCheckoutData(d => ({ ...d, type: v }))} aria-pressed={checkoutData.type === v}
-              className={`h-[clamp(2.5rem,5svh,2.75rem)] rounded-lg text-[0.875rem] font-semibold inline-flex items-center justify-center gap-2 transition-all ${checkoutData.type === v ? 'bg-white text-ink shadow-sm' : 'text-ink-muted hover:text-ink'}`}>
-              <Ico size={17} /> {l}
+  // Línea de progreso (timeline)
+  const timeline = (
+    <ol className="flex items-start" aria-label="Progreso del pedido">
+      {coSteps.map((st, i) => {
+        const done = i < coIndex;
+        const current = i === coIndex;
+        return (
+          <li key={st.key} className="flex-1 flex flex-col items-center relative min-w-0" aria-current={current ? 'step' : undefined}>
+            {i > 0 && <span className={`absolute top-[0.875rem] right-1/2 w-full h-[2px] -translate-y-1/2 ${i <= coIndex ? 'bg-rose-500' : 'bg-stone-200'} transition-colors duration-500`} aria-hidden="true" />}
+            <button type="button" disabled={!done} onClick={() => done && goCoStep(i)}
+              className={`relative z-[1] w-7 h-7 rounded-full grid place-items-center text-[0.75rem] font-bold tabular-nums transition-all duration-300
+                ${done ? 'bg-rose-500 text-white hover:bg-rose-600 cursor-pointer' : current ? 'bg-white text-rose-600 ring-2 ring-rose-500 shadow-[0_0_0_4px_rgba(244,63,94,0.12)]' : 'bg-white text-stone-400 ring-1 ring-stone-300'}`}
+              aria-label={done ? `Volver a ${st.label}` : st.label}>
+              {done ? <I.Check size={13} /> : i + 1}
             </button>
-          ))}
-        </div>
-      </div>
+            <span className={`mt-1.5 text-[0.6875rem] leading-tight text-center px-0.5 truncate max-w-full ${current ? 'font-semibold text-ink' : 'text-ink-muted'} ${current ? '' : 'hidden sm:block'}`}>{st.label}</span>
+          </li>
+        );
+      })}
+    </ol>
+  );
 
-      {/* Datos */}
-      <div>
-        <span className={groupLabel}>Tus datos</span>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div>
-            <label htmlFor="co-name" className="field-label">Nombre y apellido</label>
-            <input id="co-name" className={`field-input ${showErr('name') ? 'has-error' : ''}`} autoComplete="name" placeholder="Juan Pérez" value={checkoutData.name} onChange={setField('name')} />
-            {showErr('name') && <p className="field-error">{errors.name}</p>}
-          </div>
-          <div>
-            <label htmlFor="co-phone" className="field-label">Teléfono</label>
-            <input id="co-phone" type="tel" inputMode="tel" autoComplete="tel" className={`field-input ${showErr('phone') ? 'has-error' : ''}`} placeholder="11 2345-6789" value={checkoutData.phone} onChange={setField('phone')} />
-            {showErr('phone') && <p className="field-error">{errors.phone}</p>}
-          </div>
-        </div>
-      </div>
-
-      {/* Dirección / retiro */}
-      {checkoutData.type === 'delivery' ? (
-        <div className="animate-fade-in">
-          <span className={groupLabel}>Dirección</span>
-          <div className="grid gap-3 grid-cols-[minmax(0,1fr)_6rem] lg:grid-cols-[minmax(0,1.4fr)_6rem_minmax(0,1fr)]">
-            <div className="min-w-0">
-              <label htmlFor="co-address" className="field-label">Calle</label>
-              <input id="co-address" className={`field-input ${showErr('address') ? 'has-error' : ''}`} autoComplete="address-line1" placeholder="Av. San Martín" value={checkoutData.address} onChange={setField('address')} />
-            </div>
-            <div className="min-w-0">
-              <label htmlFor="co-number" className="field-label">Altura</label>
-              <input id="co-number" inputMode="numeric" className={`field-input ${showErr('number') ? 'has-error' : ''}`} placeholder="1234" value={checkoutData.number} onChange={setField('number')} />
-            </div>
-            <div className="min-w-0 col-span-2 lg:col-span-1">
-              <label htmlFor="co-cross" className="field-label">Entre calles <span className="font-normal text-ink-muted">(opcional)</span></label>
-              <input id="co-cross" className="field-input" placeholder="Belgrano y Moreno" value={checkoutData.crossStreets} onChange={setField('crossStreets')} />
-            </div>
-          </div>
-          {(showErr('address') || showErr('number')) && <p className="field-error">{errors.address || errors.number}</p>}
-        </div>
-      ) : (
-        <div className="flex gap-3 items-center rounded-xl bg-stone-50 border border-stone-200 px-4 py-3 text-[0.875rem] animate-fade-in">
-          <I.Store size={18} className="shrink-0 text-rose-500" />
-          <p className="text-ink-soft">Te avisamos por WhatsApp cuando esté listo para retirar.</p>
-        </div>
-      )}
-
-      {/* Pago */}
-      <div id="co-paymentMethod" tabIndex={-1} className="focus:outline-none">
-        <span className={groupLabel}>Forma de pago</span>
-        <div className="grid grid-cols-2 gap-3">
-          {[['efectivo', 'Efectivo', I.Cash], ['mercadopago', 'MercadoPago', I.Card]].map(([v, l, Ico]) => {
-            const on = checkoutData.paymentMethod === v;
-            return (
-              <button key={v} type="button" onClick={() => setCheckoutData(d => ({ ...d, paymentMethod: v }))} aria-pressed={on}
-                className={`h-[clamp(2.75rem,6svh,3.25rem)] rounded-xl border px-3.5 flex items-center gap-2.5 text-left transition-all ${on ? 'border-rose-500 bg-rose-50/60 ring-1 ring-rose-500' : `bg-white ${showErr('paymentMethod') ? 'border-rose-300' : 'border-stone-300'} hover:border-stone-400`}`}>
-                <span className={`shrink-0 w-[1.125rem] h-[1.125rem] rounded-full border-2 grid place-items-center ${on ? 'border-rose-500' : 'border-stone-300'}`}>{on && <span className="w-2 h-2 rounded-full bg-rose-500" />}</span>
-                <span className="text-[0.875rem] font-semibold min-w-0 truncate">{l}</span>
-                <Ico size={19} className={`ml-auto shrink-0 ${on ? 'text-rose-500' : 'text-ink-muted'}`} />
-              </button>
-            );
-          })}
-        </div>
-        {showErr('paymentMethod') && <p className="field-error">{errors.paymentMethod}</p>}
-        {checkoutData.paymentMethod === 'efectivo' && checkoutData.type === 'delivery' && (
-          <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 animate-fade-in">
-            <label htmlFor="co-cash" className="text-[0.8125rem] font-semibold">¿Con cuánto pagás?</label>
-            <div className="relative w-40">
-              <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-muted font-semibold">$</span>
-              <input id="co-cash" type="number" inputMode="numeric" className="field-input pl-7" placeholder="10000" value={checkoutData.cashAmount} onChange={setField('cashAmount')} />
-            </div>
-            <span className="text-[0.75rem] text-ink-muted">Para llevarte el vuelto</span>
-          </div>
-        )}
+  const stepEntrega = (
+    <div>
+      {stepTitle('¿Cómo querés recibir tu pedido?')}
+      <div className="grid sm:grid-cols-2 gap-3">
+        {[['delivery', 'Delivery', 'Te lo llevamos a tu casa', I.Bike], ['pickup', 'Retiro en el local', 'Pasás a buscarlo', I.Store]].map(([v, l, d, Ico]) => {
+          const on = checkoutData.type === v;
+          return (
+            <button key={v} type="button" onClick={() => setCheckoutData(c => ({ ...c, type: v }))} aria-pressed={on}
+              className={`rounded-2xl border p-4 text-left flex items-center gap-3.5 transition-all ${on ? 'border-rose-500 bg-rose-50/60 ring-1 ring-rose-500' : 'border-stone-300 bg-white hover:border-stone-400'}`}>
+              <span className={`w-11 h-11 rounded-xl grid place-items-center shrink-0 ${on ? 'bg-rose-500 text-white' : 'bg-stone-100 text-ink-soft'}`}><Ico size={20} /></span>
+              <span className="min-w-0">
+                <span className="block font-semibold text-[0.9375rem]">{l}</span>
+                <span className="block text-[0.8125rem] text-ink-muted">{d}</span>
+              </span>
+              <span className={`ml-auto shrink-0 w-[1.125rem] h-[1.125rem] rounded-full border-2 grid place-items-center ${on ? 'border-rose-500' : 'border-stone-300'}`}>{on && <span className="w-2 h-2 rounded-full bg-rose-500" />}</span>
+            </button>
+          );
+        })}
       </div>
     </div>
   );
+
+  const stepDatos = (
+    <div>
+      {stepTitle('¿A nombre de quién?', 'Lo usamos para identificar tu pedido y avisarte si hace falta.')}
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div>
+          <label htmlFor="co-name" className="field-label">Nombre y apellido</label>
+          <input id="co-name" className={`field-input ${showErr('name') ? 'has-error' : ''}`} autoComplete="name" placeholder="Juan Pérez" value={checkoutData.name} onChange={setField('name')} />
+          {fieldErr('name')}
+        </div>
+        <div>
+          <label htmlFor="co-phone" className="field-label">Teléfono</label>
+          <input id="co-phone" type="tel" inputMode="tel" autoComplete="tel" className={`field-input ${showErr('phone') ? 'has-error' : ''}`} placeholder="11 2345-6789" value={checkoutData.phone} onChange={setField('phone')} />
+          {fieldErr('phone')}
+        </div>
+      </div>
+    </div>
+  );
+
+  const stepDireccion = (
+    <div>
+      {stepTitle('¿A dónde te lo llevamos?')}
+      <div className="grid gap-4">
+        <div className="grid grid-cols-[minmax(0,1fr)_6.5rem] gap-3">
+          <div className="min-w-0">
+            <label htmlFor="co-address" className="field-label">Calle</label>
+            <input id="co-address" className={`field-input ${showErr('address') ? 'has-error' : ''}`} autoComplete="address-line1" placeholder="Av. San Martín" value={checkoutData.address} onChange={setField('address')} />
+            {fieldErr('address')}
+          </div>
+          <div className="min-w-0">
+            <label htmlFor="co-number" className="field-label">Altura</label>
+            <input id="co-number" inputMode="numeric" className={`field-input ${showErr('number') ? 'has-error' : ''}`} placeholder="1234" value={checkoutData.number} onChange={setField('number')} />
+            {fieldErr('number')}
+          </div>
+        </div>
+        <div>
+          <label htmlFor="co-cross" className="field-label">Entre calles <span className="font-normal text-ink-muted">(opcional)</span></label>
+          <input id="co-cross" className="field-input" placeholder="Belgrano y Moreno" value={checkoutData.crossStreets} onChange={setField('crossStreets')} />
+        </div>
+      </div>
+    </div>
+  );
+
+  const stepPago = (
+    <div>
+      {stepTitle('¿Cómo vas a pagar?', 'Se paga al recibir o retirar el pedido.')}
+      <div id="co-paymentMethod" tabIndex={-1} className="grid sm:grid-cols-2 gap-3 focus:outline-none">
+        {[['efectivo', 'Efectivo', I.Cash], ['mercadopago', 'MercadoPago', I.Card]].map(([v, l, Ico]) => {
+          const on = checkoutData.paymentMethod === v;
+          return (
+            <button key={v} type="button" onClick={() => setCheckoutData(c => ({ ...c, paymentMethod: v }))} aria-pressed={on}
+              className={`h-[clamp(3.25rem,7svh,3.75rem)] rounded-2xl border px-4 flex items-center gap-3 text-left transition-all ${on ? 'border-rose-500 bg-rose-50/60 ring-1 ring-rose-500' : `bg-white ${showErr('paymentMethod') ? 'border-rose-300' : 'border-stone-300'} hover:border-stone-400`}`}>
+              <span className={`shrink-0 w-[1.125rem] h-[1.125rem] rounded-full border-2 grid place-items-center ${on ? 'border-rose-500' : 'border-stone-300'}`}>{on && <span className="w-2 h-2 rounded-full bg-rose-500" />}</span>
+              <span className="text-[0.9375rem] font-semibold">{l}</span>
+              <Ico size={20} className={`ml-auto shrink-0 ${on ? 'text-rose-500' : 'text-ink-muted'}`} />
+            </button>
+          );
+        })}
+      </div>
+      {fieldErr('paymentMethod')}
+      {checkoutData.paymentMethod === 'efectivo' && checkoutData.type === 'delivery' && (
+        <div className="mt-4 animate-fade-in">
+          <label htmlFor="co-cashAmount" className="field-label">¿Con cuánto pagás? <span className="font-normal text-ink-muted">(opcional, para llevarte el vuelto)</span></label>
+          <div className="relative sm:max-w-[14rem]">
+            <span className="absolute left-4 top-1/2 -translate-y-1/2 text-ink-muted font-semibold">$</span>
+            <input id="co-cashAmount" type="number" inputMode="numeric" className={`field-input pl-8 ${showErr('cashAmount') ? 'has-error' : ''}`} placeholder={String(cartTotal)} value={checkoutData.cashAmount} onChange={setField('cashAmount')} />
+          </div>
+          {fieldErr('cashAmount')}
+        </div>
+      )}
+    </div>
+  );
+
+  const reviewRow = (label, value, key) => (
+    <div className="flex items-start gap-3 py-3">
+      <div className="flex-1 min-w-0">
+        <p className="text-[0.75rem] text-ink-muted">{label}</p>
+        <p className="text-[0.9375rem] font-semibold mt-0.5 break-words">{value}</p>
+      </div>
+      <button type="button" onClick={() => goCoStep(coStepIndexOf(key))} className="shrink-0 h-8 px-3 rounded-full text-[0.8125rem] font-semibold text-rose-600 hover:bg-rose-50">Editar</button>
+    </div>
+  );
+
+  const stepConfirmar = (
+    <div>
+      {stepTitle('Revisá tu pedido', 'Si está todo bien, envialo por WhatsApp.')}
+      <div className="divide-y divide-stone-100 rounded-2xl border border-stone-200 bg-white px-4">
+        {reviewRow('Entrega', checkoutData.type === 'delivery' ? 'Delivery' : 'Retiro en el local', 'entrega')}
+        {reviewRow('Tus datos', `${checkoutData.name} · ${checkoutData.phone}`, 'datos')}
+        {checkoutData.type === 'delivery' && reviewRow('Dirección', `${checkoutData.address} ${checkoutData.number}${checkoutData.crossStreets ? ` (entre ${checkoutData.crossStreets})` : ''}`, 'direccion')}
+        {reviewRow('Pago', `${checkoutData.paymentMethod === 'mercadopago' ? 'MercadoPago' : 'Efectivo'}${checkoutData.paymentMethod === 'efectivo' && checkoutData.type === 'delivery' && checkoutData.cashAmount ? ` · paga con ${money(checkoutData.cashAmount)}` : ''}`, 'pago')}
+      </div>
+    </div>
+  );
+
+  const stepContent = { entrega: stepEntrega, datos: stepDatos, direccion: stepDireccion, pago: stepPago, confirmar: stepConfirmar }[coCurrent.key];
+
+  // Botones del asistente (Atrás / Siguiente / Enviar)
+  const wizardNav = (onBackFirst, backFirstLabel) => (
+    <div className="flex gap-3">
+      <button type="button" onClick={coIndex === 0 ? onBackFirst : prevCoStep}
+        className="btn-h px-5 rounded-full border border-stone-300 hover:border-ink text-[0.9375rem] font-semibold inline-flex items-center justify-center gap-1.5 transition-colors">
+        <I.Back size={18} /> {coIndex === 0 ? backFirstLabel : 'Atrás'}
+      </button>
+      {isLastCoStep ? (
+        <button type="button" onClick={handleCheckout} className="flex-1 btn-h rounded-full bg-wa hover:bg-wa-dark text-white font-bold text-[0.9375rem] inline-flex items-center justify-center gap-2 transition-colors">
+          <I.Wa size={20} /> Enviar pedido
+        </button>
+      ) : (
+        <button type="submit" className="flex-1 btn-h rounded-full bg-ink hover:bg-ink-soft text-white font-semibold text-[0.9375rem] inline-flex items-center justify-center gap-2 transition-colors">
+          Siguiente <I.Arrow size={18} />
+        </button>
+      )}
+    </div>
+  );
+  const onWizardSubmit = (e) => { e.preventDefault(); if (!isLastCoStep) nextCoStep(); };
 
   /* ============================================================
      RENDER
@@ -730,7 +835,6 @@ export default function App() {
       {/* ---------- CARRITO + CHECKOUT ---------- */}
       {isDesktop ? (
         <CheckoutDialog open={isCartOpen} onClose={closeCart}>
-          {/* Barra superior */}
           <div className="flex items-center gap-4 px-6 h-16 border-b border-stone-200 shrink-0">
             <button type="button" onClick={closeCart} className="inline-flex items-center gap-1.5 h-9 pl-2 pr-3.5 -ml-2 rounded-full text-[0.875rem] font-semibold text-ink-soft hover:bg-stone-100 transition-colors">
               <I.Back size={18} /> Seguir comprando
@@ -750,10 +854,16 @@ export default function App() {
             </div>
           ) : (
             <div className="flex-1 min-h-0 grid grid-cols-[minmax(0,1fr)_minmax(18rem,21rem)]">
-              {/* Datos */}
-              <div className="min-h-0 overflow-y-auto overscroll-contain px-7 py-6">
-                {checkoutForm}
-              </div>
+              {/* Asistente por pasos */}
+              <form onSubmit={onWizardSubmit} noValidate className="min-h-0 flex flex-col">
+                <div className="px-8 pt-6 pb-2">{timeline}</div>
+                <div key={coCurrent.key} className="toast-in flex-1 min-h-[clamp(14rem,34svh,19rem)] overflow-y-auto overscroll-contain px-8 py-5">
+                  {stepContent}
+                </div>
+                <div className="px-8 py-5 border-t border-stone-100">
+                  {wizardNav(closeCart, 'Menú')}
+                </div>
+              </form>
 
               {/* Resumen */}
               <aside className="min-h-0 flex flex-col bg-stone-50 border-l border-stone-200">
@@ -764,12 +874,9 @@ export default function App() {
                 <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-6">
                   {cartItemsList}
                 </div>
-                <div className="px-6 pt-4 pb-5 border-t border-stone-200 bg-stone-50">
+                <div className="px-6 pt-4 pb-5 border-t border-stone-200">
                   {totalsBlock}
-                  <button onClick={handleCheckout} className="w-full btn-h mt-4 rounded-full bg-wa hover:bg-wa-dark text-white font-bold text-[0.9375rem] inline-flex items-center justify-center gap-2 transition-colors">
-                    <I.Wa size={20} /> Enviar pedido por WhatsApp
-                  </button>
-                  <p className="text-center text-[0.75rem] text-ink-muted mt-2 leading-snug">Se abre WhatsApp con tu pedido listo para enviar.</p>
+                  <p className="text-[0.75rem] text-ink-muted mt-3 leading-snug">El pedido se envía en el último paso, cuando completes todos los datos.</p>
                 </div>
               </aside>
             </div>
@@ -778,48 +885,49 @@ export default function App() {
       ) : (
         <Sheet open={isCartOpen} onClose={closeCart} labelledBy="cart-title">
           <div className="flex items-center gap-2 sheet-px pt-1 pb-3">
-            {step === 'details' && (
-              <button onClick={() => setCartStep('cart')} className="w-10 h-10 -ml-2 grid place-items-center rounded-full hover:bg-stone-200/70" aria-label="Volver al pedido"><I.Back /></button>
-            )}
             <div className="flex-1 min-w-0">
-              <p className="text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-rose-500">Paso {step === 'cart' ? 1 : 2} de 2</p>
-              <h2 id="cart-title" className="sheet-title font-display font-extrabold">{step === 'cart' ? 'Tu pedido' : 'Datos de entrega'}</h2>
+              <p className="text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-rose-500">{step === 'cart' ? 'Tu carrito' : `Paso ${coIndex + 1} de ${coSteps.length}`}</p>
+              <h2 id="cart-title" className="sheet-title font-display font-extrabold">{step === 'cart' ? 'Tu pedido' : 'Finalizar pedido'}</h2>
             </div>
             {step === 'cart' && cart.length > 0 && <span className="mr-2">{clearButton}</span>}
             <button onClick={closeCart} className="w-10 h-10 grid place-items-center rounded-full bg-white border border-stone-200 hover:bg-stone-100" aria-label="Cerrar"><I.X size={18} /></button>
           </div>
 
-          <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain sheet-px pb-5">
-            {step === 'cart' ? (
-              cart.length === 0 ? (
-                <div className="text-center py-12">
-                  <div className="w-16 h-16 mx-auto rounded-full bg-white border border-stone-200 grid place-items-center text-ink-muted"><I.Bag size={26} /></div>
-                  <p className="font-display font-extrabold text-xl mt-4">Tu pedido está vacío</p>
-                  <p className="text-ink-muted text-sm mt-1">Sumá algo rico desde el menú.</p>
-                </div>
-              ) : <div className="bg-white rounded-2xl border border-stone-200 px-3">{cartItemsList}</div>
-            ) : <div className="bg-white rounded-2xl border border-stone-200 p-4">{checkoutForm}</div>}
-          </div>
-
-          {cart.length > 0 && (
-            <div className="border-t border-stone-200 bg-white sheet-px pt-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
-              {totalsBlock}
-              {step === 'cart' ? (
-                <>
-                  <button onClick={() => { setTriedSubmit(false); setCartStep('details'); }} className="w-full btn-h mt-3 rounded-full bg-ink hover:bg-ink-soft text-white font-semibold text-[0.9375rem] inline-flex items-center justify-center gap-2 transition-colors">
+          {step === 'cart' ? (
+            <>
+              <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain sheet-px pb-5">
+                {cart.length === 0 ? (
+                  <div className="text-center py-12">
+                    <div className="w-16 h-16 mx-auto rounded-full bg-white border border-stone-200 grid place-items-center text-ink-muted"><I.Bag size={26} /></div>
+                    <p className="font-display font-extrabold text-xl mt-4">Tu pedido está vacío</p>
+                    <p className="text-ink-muted text-sm mt-1">Sumá algo rico desde el menú.</p>
+                  </div>
+                ) : <div className="bg-white rounded-2xl border border-stone-200 px-3">{cartItemsList}</div>}
+              </div>
+              {cart.length > 0 && (
+                <div className="border-t border-stone-200 bg-white sheet-px pt-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+                  {totalsBlock}
+                  <button onClick={() => { startCheckout(); goCoStep(0); }} className="w-full btn-h mt-3 rounded-full bg-ink hover:bg-ink-soft text-white font-semibold text-[0.9375rem] inline-flex items-center justify-center gap-2 transition-colors">
                     Continuar <I.Arrow size={18} />
                   </button>
                   <button onClick={closeCart} className="w-full h-11 mt-1 text-[0.875rem] font-semibold text-ink-soft hover:text-ink">Seguir comprando</button>
-                </>
-              ) : (
-                <>
-                  <button onClick={handleCheckout} className="w-full btn-h mt-3 rounded-full bg-wa hover:bg-wa-dark text-white font-bold text-[0.9375rem] inline-flex items-center justify-center gap-2 transition-colors">
-                    <I.Wa size={20} /> Enviar pedido por WhatsApp
-                  </button>
-                  <p className="text-center text-[0.75rem] text-ink-muted mt-2">Se abre WhatsApp con tu pedido listo para enviar.</p>
-                </>
+                </div>
               )}
-            </div>
+            </>
+          ) : (
+            <form onSubmit={onWizardSubmit} noValidate className="flex-1 min-h-0 flex flex-col">
+              <div className="sheet-px pb-4">{timeline}</div>
+              <div key={coCurrent.key} className="toast-in flex-1 min-h-0 overflow-y-auto overscroll-contain sheet-px pb-5">
+                {stepContent}
+              </div>
+              <div className="border-t border-stone-200 bg-white sheet-px pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
+                <div className="flex items-baseline justify-between mb-3 text-[0.875rem]">
+                  <span className="text-ink-muted">Total ({cartCount} {cartCount === 1 ? 'producto' : 'productos'})</span>
+                  <span className="font-display font-extrabold text-[1.25rem] tabular-nums">{money(cartTotal)}</span>
+                </div>
+                {wizardNav(() => setCartStep('cart'), 'Carrito')}
+              </div>
+            </form>
           )}
         </Sheet>
       )}
