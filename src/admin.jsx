@@ -165,6 +165,7 @@ export default function Admin() {
   const [currentCategory, setCurrentCategory] = useState(null);
   
   const [isSaving, setIsSaving] = useState(false);
+  const [pizzaPicker, setPizzaPicker] = useState(null); // Set con los ids de pizzas a conservar
   const [isSeeding, setIsSeeding] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 6;
@@ -299,6 +300,56 @@ export default function Admin() {
     }
   };
 
+  // --- ELEGIR QUÉ PIZZAS QUEDAN (máximo 5) ---
+  const MAX_PIZZAS = 5;
+  const allPizzas = products.filter(p => p.category === 'pizzas').sort((a, b) => a.name.localeCompare(b.name, 'es'));
+
+  const openPizzaPicker = () => {
+    // Preselección: las clásicas que estén cargadas
+    const preferidas = ['muzza', 'napolitana', 'jamon y morrones', 'calabresa', 'cochina'];
+    const ids = preferidas
+      .map(k => allPizzas.find(p => normalizar(p.name).includes(k)))
+      .filter(Boolean).map(p => p.id).slice(0, MAX_PIZZAS);
+    setPizzaPicker(new Set(ids));
+  };
+
+  const togglePizza = (id) => setPizzaPicker(prev => {
+    const next = new Set(prev);
+    if (next.has(id)) next.delete(id);
+    else if (next.size < MAX_PIZZAS) next.add(id);
+    return next;
+  });
+
+  const handleApplyPizzaPicker = async () => {
+    const keep = allPizzas.filter(p => pizzaPicker.has(p.id));
+    const remove = allPizzas.filter(p => !pizzaPicker.has(p.id));
+    const fill = keep.filter(p => !(p.description || '').trim() && sugerirIngredientes(p.name));
+    if (keep.length === 0) { notify('Elegí al menos una pizza.', 'error'); return; }
+    const ok = await confirm({
+      title: remove.length ? `Eliminar ${remove.length} pizzas` : 'Guardar pizzas',
+      message:
+        `Quedan en el menú:\n${keep.map(p => `• ${p.name}`).join('\n')}` +
+        (remove.length ? `\n\nSe eliminan para siempre:\n${remove.map(p => `• ${p.name}`).join('\n')}` : '') +
+        (fill.length ? `\n\nSe cargan ingredientes en ${fill.length} de las que quedan.` : ''),
+      confirmLabel: remove.length ? 'Sí, eliminar' : 'Guardar',
+      danger: remove.length > 0,
+    });
+    if (!ok) return;
+    setIsSaving(true);
+    try {
+      const batch = writeBatch(db);
+      remove.forEach(p => batch.delete(doc(db, 'products', p.id)));
+      fill.forEach(p => batch.update(doc(db, 'products', p.id), { description: sugerirIngredientes(p.name) }));
+      await batch.commit();
+      setPizzaPicker(null);
+      notify(`Listo: quedan ${keep.length} pizzas${fill.length ? ' con sus ingredientes' : ''}.`, 'success');
+    } catch (error) {
+      notify('No se pudo guardar: ' + error.message, 'error', 6000);
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
   // --- CARGA AUTOMÁTICA DEL MENÚ (SEED) ---
   const handleSeedData = async () => {
     const ok = await confirm({
@@ -425,6 +476,11 @@ export default function Admin() {
                             </select>
                         </div>
                         <div className="flex flex-wrap gap-2">
+                           {allPizzas.length > MAX_PIZZAS && (
+                             <button onClick={openPizzaPicker} className="bg-white border border-stone-300 text-stone-700 px-4 py-3 rounded-xl font-bold hover:border-stone-500 transition-colors shadow-sm text-sm">
+                               Elegir pizzas ({allPizzas.length} → {MAX_PIZZAS})
+                             </button>
+                           )}
                            {pizzasSinIngredientes.length > 0 && (
                              <button onClick={handleSugerirIngredientes} className="bg-white border border-rose-200 text-rose-600 px-4 py-3 rounded-xl font-bold hover:bg-rose-50 transition-colors shadow-sm text-sm">
                                Sugerir ingredientes ({pizzasSinIngredientes.length})
@@ -546,6 +602,47 @@ export default function Admin() {
                     </div>
                 </form>
             </div>
+        </div>
+      )}
+
+      {/* MODAL: ELEGIR PIZZAS */}
+      {pizzaPicker && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-900/40 backdrop-blur-sm" onClick={() => setPizzaPicker(null)}>
+          <div className="bg-white w-full max-w-lg rounded-3xl shadow-xl overflow-hidden flex flex-col max-h-[90dvh] animate-fade-in" onClick={e => e.stopPropagation()}>
+            <div className="p-6 border-b border-stone-100 bg-stone-50 flex items-start justify-between gap-4">
+              <div>
+                <h2 className="text-xl font-display font-extrabold text-stone-800">¿Qué pizzas querés dejar?</h2>
+                <p className="text-sm text-stone-500 mt-1">Elegí hasta {MAX_PIZZAS}. Las demás se eliminan del menú.</p>
+              </div>
+              <button onClick={() => setPizzaPicker(null)} className="text-stone-400 hover:text-stone-800" aria-label="Cerrar"><Icons.X /></button>
+            </div>
+            <ul className="flex-1 overflow-y-auto divide-y divide-stone-100">
+              {allPizzas.map(p => {
+                const on = pizzaPicker.has(p.id);
+                const full = !on && pizzaPicker.size >= MAX_PIZZAS;
+                const ing = (p.description || '').trim() || sugerirIngredientes(p.name);
+                return (
+                  <li key={p.id}>
+                    <label className={`flex items-start gap-3 px-6 py-3.5 cursor-pointer ${full ? 'opacity-40 cursor-not-allowed' : 'hover:bg-stone-50'}`}>
+                      <input type="checkbox" checked={on} disabled={full} onChange={() => togglePizza(p.id)} className="mt-1 w-5 h-5 accent-rose-500 shrink-0" />
+                      <span className="min-w-0">
+                        <span className="block font-bold text-stone-800">{p.name}</span>
+                        {ing && <span className="block text-xs text-stone-500 mt-0.5">{ing}{!(p.description || '').trim() && ' (se carga)'}</span>}
+                      </span>
+                      {!on && !full && <span className="ml-auto text-[11px] font-bold uppercase tracking-wide text-red-400 shrink-0 mt-1">Se elimina</span>}
+                    </label>
+                  </li>
+                );
+              })}
+            </ul>
+            <div className="p-6 border-t border-stone-100 flex items-center gap-4">
+              <span className="text-sm font-bold text-stone-500 tabular-nums">{pizzaPicker.size} de {MAX_PIZZAS}</span>
+              <button type="button" onClick={() => setPizzaPicker(null)} className="ml-auto py-3 px-5 font-bold text-stone-500 hover:bg-stone-50 rounded-xl">Cancelar</button>
+              <button type="button" disabled={isSaving || pizzaPicker.size === 0} onClick={handleApplyPizzaPicker} className="py-3 px-5 bg-rose-500 text-white font-bold rounded-xl hover:bg-rose-600 disabled:opacity-50">
+                {isSaving ? 'Guardando...' : `Guardar (${allPizzas.length - pizzaPicker.size} se eliminan)`}
+              </button>
+            </div>
+          </div>
         </div>
       )}
 
