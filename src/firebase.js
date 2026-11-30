@@ -4,7 +4,7 @@ import { getFirestore } from "firebase/firestore";
 import { getStorage } from "firebase/storage";
 
 const firebaseConfig = {
-  apiKey: "AIzaSyCiymF8VaRWbKexOpM7kLQvwh7PzP2kgkE",
+  apiKey: "AIzaSyCiymF8VaRwBkexOpM7kLQvwh7PzP2kgkE",
   authDomain: "rotiserias-react.firebaseapp.com",
   projectId: "rotiserias-react",
   storageBucket: "rotiserias-react.firebasestorage.app",
