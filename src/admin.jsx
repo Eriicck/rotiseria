@@ -318,21 +318,21 @@ export default function Admin() {
   const prevPage = () => setCurrentPage(prev => Math.max(prev - 1, 1));
 
   const SidebarItem = ({ id, label, icon: Icon }) => (
-    <button onClick={(e) => { e.stopPropagation(); setActiveTab(id); setIsMobileSidebarOpen(false); }} className={`w-full flex items-center gap-4 px-4 py-3 rounded-xl transition-all font-medium whitespace-nowrap overflow-hidden z-20 relative ${activeTab === id ? 'bg-rose-50 text-rose-600 shadow-sm' : 'text-stone-500 hover:bg-stone-100 hover:text-stone-800'}`}>
+    <button onClick={(e) => { e.stopPropagation(); setActiveTab(id); setIsMobileSidebarOpen(false); }} className={`w-full flex items-center gap-4 px-4 py-3 rounded-xl transition-all font-medium whitespace-nowrap overflow-hidden z-20 relative ${activeTab === id ? 'bg-brand-50 text-brand-600 shadow-sm' : 'text-stone-500 hover:bg-stone-100 hover:text-stone-800'}`}>
       <div className="min-w-[20px]"><Icon /></div>
       <span className={`transition-opacity duration-300 ${isSidebarExpanded ? 'opacity-100' : 'opacity-0 md:hidden group-hover:block'}`}>{label}</span>
     </button>
   );
 
   return (
-    <div className="flex h-dvh bg-stone-50 font-sans text-stone-800 overflow-hidden relative">
+    <div className="flex h-dvh bg-[#F7F5F2] font-sans text-ink overflow-hidden relative">
       <aside onClick={() => setIsSidebarExpanded(!isSidebarExpanded)} className={`fixed md:relative inset-y-0 left-0 z-30 bg-white border-r border-stone-200 flex flex-col p-3 shadow-sm transition-all duration-300 ease-in-out cursor-pointer group/sidebar ${isMobileSidebarOpen ? 'translate-x-0 w-64' : '-translate-x-full md:translate-x-0'} ${isSidebarExpanded ? 'md:w-64' : 'md:w-20'}`}>
         <div className="relative z-10 flex flex-col h-full">
             <div className="mb-8 px-2 mt-4 flex items-center justify-between md:justify-center">
                 <div className={`overflow-hidden transition-all duration-300 ${isSidebarExpanded ? 'w-full opacity-100' : 'w-0 opacity-0 md:w-auto md:opacity-100'}`}>
                     {isSidebarExpanded || isMobileSidebarOpen ? (
-                        <div><h1 className="text-xl font-serif text-stone-800 tracking-tight whitespace-nowrap">AL PASO <span className="text-rose-500 font-sans font-bold text-sm align-top">ADMIN</span></h1></div>
-                    ) : (<div className="w-8 h-8 rounded-full bg-rose-500 flex items-center justify-center font-bold text-white shadow-sm">A</div>)}
+                        <div><h1 className="text-xl font-display font-extrabold text-stone-800 tracking-tight whitespace-nowrap">AL PASO<span className="text-mostaza-500">.</span> <span className="text-[10px] font-sans font-bold uppercase tracking-widest bg-mostaza-400 text-ink px-1.5 py-0.5 rounded align-middle">Panel</span></h1></div>
+                    ) : (<div className="w-8 h-8 rounded-full bg-brand-500 flex items-center justify-center font-bold text-white shadow-sm">A</div>)}
                 </div>
                 <button onClick={(e) => { e.stopPropagation(); setIsMobileSidebarOpen(false); }} className="md:hidden text-stone-400 hover:text-stone-600"><Icons.X /></button>
             </div>
@@ -342,7 +342,7 @@ export default function Admin() {
                 <SidebarItem id="banner" label="Cinta / Banner" icon={Icons.Megaphone} />
             </nav>
             <div className="mt-auto pt-4 border-t border-stone-100 relative z-20">
-                <button onClick={(e) => { e.stopPropagation(); handleLogout(); }} className={`w-full flex items-center gap-4 px-4 py-3 rounded-xl transition-all font-medium text-rose-400 hover:bg-rose-50 hover:text-rose-600`}>
+                <button onClick={(e) => { e.stopPropagation(); handleLogout(); }} className={`w-full flex items-center gap-4 px-4 py-3 rounded-xl transition-all font-medium text-brand-400 hover:bg-brand-50 hover:text-brand-600`}>
                     <div className="min-w-[20px]"><Icons.Logout /></div>
                     <span className={`transition-opacity duration-300 whitespace-nowrap ${isSidebarExpanded ? 'opacity-100' : 'opacity-0'}`}>Cerrar Sesión</span>
                 </button>
@@ -356,11 +356,11 @@ export default function Admin() {
         <header className="bg-white border-b border-stone-200 sticky top-0 z-10 px-4 md:px-8 py-4 flex justify-between items-center shadow-sm">
             <div className="flex items-center gap-4">
                 <button onClick={() => setIsMobileSidebarOpen(true)} className="md:hidden text-stone-600 hover:text-stone-900"><Icons.Menu /></button>
-                <h2 className="text-lg md:text-xl font-serif text-stone-800 capitalize truncate">{activeTab === 'products' ? 'Productos' : activeTab === 'categories' ? 'Categorías' : 'Banner'}</h2>
+                <h2 className="text-lg md:text-xl font-display font-extrabold text-stone-800 capitalize truncate">{activeTab === 'products' ? 'Productos' : activeTab === 'categories' ? 'Categorías' : 'Banner'}</h2>
             </div>
             <div className="flex items-center gap-3">
                 <div className="hidden md:block text-right"><p className="text-sm font-bold text-stone-800">Admin</p><p className="text-xs text-stone-400">Rotisería Al Paso</p></div>
-                <div className="w-8 h-8 md:w-10 md:h-10 rounded-full bg-rose-100 flex items-center justify-center text-rose-600 font-bold border border-rose-200">A</div>
+                <div className="w-8 h-8 md:w-10 md:h-10 rounded-full bg-brand-100 flex items-center justify-center text-brand-600 font-bold border border-brand-200">A</div>
             </div>
         </header>
 
@@ -370,11 +370,11 @@ export default function Admin() {
                     <div className="flex flex-col md:flex-row justify-between gap-4">
                         <div className="flex flex-col md:flex-row gap-2 w-full md:w-auto">
                             <div className="relative w-full md:w-64">
-                                <input type="text" placeholder="Buscar..." className="w-full pl-10 pr-4 py-3 bg-white border border-stone-200 rounded-xl focus:ring-2 focus:ring-rose-200 focus:border-rose-400 focus:outline-none shadow-sm text-base md:text-sm" value={searchTerm} onChange={(e) => { setSearchTerm(e.target.value); setCurrentPage(1); }}/>
+                                <input type="text" placeholder="Buscar..." className="w-full pl-10 pr-4 py-3 bg-white border border-stone-200 rounded-xl focus:ring-2 focus:ring-brand-200 focus:border-brand-400 focus:outline-none shadow-sm text-base md:text-sm" value={searchTerm} onChange={(e) => { setSearchTerm(e.target.value); setCurrentPage(1); }}/>
                                 <div className="absolute left-3 top-3.5 text-stone-400"><Icons.Search /></div>
                             </div>
                             <select 
-                                className="w-full md:w-auto p-3 bg-white border border-stone-200 rounded-xl focus:ring-2 focus:ring-rose-200 focus:border-rose-400 focus:outline-none shadow-sm text-base md:text-sm text-stone-600 font-medium"
+                                className="w-full md:w-auto p-3 bg-white border border-stone-200 rounded-xl focus:ring-2 focus:ring-brand-200 focus:border-brand-400 focus:outline-none shadow-sm text-base md:text-sm text-stone-600 font-medium"
                                 value={adminCategoryFilter}
                                 onChange={(e) => { setAdminCategoryFilter(e.target.value); setCurrentPage(1); }}
                             >
@@ -383,7 +383,7 @@ export default function Admin() {
                             </select>
                         </div>
                         <div className="flex gap-2">
-                           <button onClick={handleCreateProduct} className="bg-rose-500 text-white px-6 py-3 rounded-xl font-bold hover:bg-rose-600 transition-colors shadow-sm flex items-center justify-center gap-2 text-sm"><Icons.AdminPlus /> Nuevo</button>
+                           <button onClick={handleCreateProduct} className="bg-brand-500 text-white px-6 py-3 rounded-xl font-bold hover:bg-brand-600 transition-colors shadow-sm flex items-center justify-center gap-2 text-sm"><Icons.AdminPlus /> Nuevo</button>
                         </div>
                     </div>
 
@@ -398,7 +398,7 @@ export default function Admin() {
                                         <td className="px-6 py-4"><div className="flex items-center gap-4"><img src={product.image || categories.find(c => c.id === product.category)?.image || "https://via.placeholder.com/150"} className="w-12 h-12 rounded-lg object-cover shadow-sm bg-stone-100" /><div><p className="font-bold text-stone-800">{product.name}</p><p className="text-xs text-stone-400 truncate max-w-[200px]">{product.description}</p></div></div></td>
                                         <td className="px-6 py-4"><span className="px-3 py-1 bg-stone-100 text-stone-600 rounded-full text-xs font-bold border border-stone-200">{categories.find(c => c.id === product.category)?.label || product.category}</span></td>
                                         <td className="px-6 py-4 font-medium text-stone-800">${product.price?.toLocaleString('es-AR')}</td>
-                                        <td className="px-6 py-4 text-right"><div className="flex justify-end gap-2"><button onClick={() => handleEditProduct(product)} className="p-2 bg-stone-50 hover:bg-rose-50 text-stone-400 hover:text-rose-500 rounded-lg transition-colors"><Icons.Edit /></button><button onClick={() => handleDeleteProduct(product.id)} className="p-2 bg-stone-50 hover:bg-red-50 text-stone-400 hover:text-red-500 rounded-lg transition-colors"><Icons.Trash /></button></div></td>
+                                        <td className="px-6 py-4 text-right"><div className="flex justify-end gap-2"><button onClick={() => handleEditProduct(product)} className="p-2 bg-stone-50 hover:bg-brand-50 text-stone-400 hover:text-brand-500 rounded-lg transition-colors"><Icons.Edit /></button><button onClick={() => handleDeleteProduct(product.id)} className="p-2 bg-stone-50 hover:bg-red-50 text-stone-400 hover:text-red-500 rounded-lg transition-colors"><Icons.Trash /></button></div></td>
                                     </tr>
                                 ))}
                             </tbody>
@@ -408,9 +408,9 @@ export default function Admin() {
                                 <div key={product.id} className="p-4 flex gap-4 items-start">
                                     <img src={product.image || categories.find(c => c.id === product.category)?.image || "https://via.placeholder.com/150"} className="w-20 h-20 rounded-xl object-cover shadow-sm bg-stone-100 flex-shrink-0" />
                                     <div className="flex-grow">
-                                        <div className="flex justify-between items-start mb-1"><h3 className="font-bold text-stone-800">{product.name}</h3><span className="font-bold text-rose-500">${product.price?.toLocaleString('es-AR')}</span></div>
+                                        <div className="flex justify-between items-start mb-1"><h3 className="font-bold text-stone-800">{product.name}</h3><span className="font-bold text-ink tabular-nums">${product.price?.toLocaleString('es-AR')}</span></div>
                                         <p className="text-xs text-stone-500 line-clamp-2 mb-2">{product.description}</p>
-                                        <div className="flex justify-between items-center mt-2"><span className="text-[10px] bg-stone-100 px-2 py-1 rounded text-stone-500 uppercase font-bold">{categories.find(c => c.id === product.category)?.label || product.category}</span><div className="flex gap-2"><button onClick={() => handleEditProduct(product)} className="p-2 bg-stone-50 text-stone-500 rounded-lg hover:text-rose-500"><Icons.Edit /></button><button onClick={() => handleDeleteProduct(product.id)} className="p-2 bg-red-50 text-red-400 rounded-lg"><Icons.Trash /></button></div></div>
+                                        <div className="flex justify-between items-center mt-2"><span className="text-[10px] bg-stone-100 px-2 py-1 rounded text-stone-500 uppercase font-bold">{categories.find(c => c.id === product.category)?.label || product.category}</span><div className="flex gap-2"><button onClick={() => handleEditProduct(product)} className="p-2 bg-stone-50 text-stone-500 rounded-lg hover:text-brand-500"><Icons.Edit /></button><button onClick={() => handleDeleteProduct(product.id)} className="p-2 bg-red-50 text-red-400 rounded-lg"><Icons.Trash /></button></div></div>
                                     </div>
                                 </div>
                              ))}
@@ -430,20 +430,20 @@ export default function Admin() {
             {activeTab === 'categories' && (
                 <div className="space-y-6">
                     <div className="flex justify-end">
-                        <button onClick={handleCreateCategory} className="bg-rose-500 text-white px-6 py-3 rounded-xl font-bold hover:bg-rose-600 transition-colors shadow-sm flex items-center justify-center gap-2 text-sm"><Icons.AdminPlus /> Nueva Categoría</button>
+                        <button onClick={handleCreateCategory} className="bg-brand-500 text-white px-6 py-3 rounded-xl font-bold hover:bg-brand-600 transition-colors shadow-sm flex items-center justify-center gap-2 text-sm"><Icons.AdminPlus /> Nueva Categoría</button>
                     </div>
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                         {categories.map(cat => (
                             <div key={cat.id} className="bg-white rounded-2xl p-4 shadow-sm border border-stone-200 flex flex-col gap-4 relative group">
                                 <div className="absolute top-6 right-6 z-10 flex gap-2 md:opacity-0 md:group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
-                                    <button onClick={() => handleEditCategory(cat)} className="p-2 bg-white/90 backdrop-blur text-stone-700 hover:text-rose-500 rounded-lg shadow-sm"><Icons.Edit /></button>
+                                    <button onClick={() => handleEditCategory(cat)} className="p-2 bg-white/90 backdrop-blur text-stone-700 hover:text-brand-500 rounded-lg shadow-sm"><Icons.Edit /></button>
                                     <button onClick={() => handleDeleteCategory(cat.id)} className="p-2 bg-white/90 backdrop-blur text-red-500 hover:text-red-700 rounded-lg shadow-sm"><Icons.Trash /></button>
                                 </div>
                                 <div className="relative h-40 rounded-xl overflow-hidden">
                                     <img src={cat.image || "https://via.placeholder.com/600"} className="w-full h-full object-cover" />
                                     <div className="absolute inset-0 bg-gradient-to-t from-stone-900/60 to-transparent" />
                                 </div>
-                                <h3 className="font-serif font-bold text-xl text-stone-800 absolute bottom-6 left-6 text-white drop-shadow-md">{cat.label}</h3>
+                                <h3 className="font-display font-extrabold text-xl text-stone-800 absolute bottom-6 left-6 text-white drop-shadow-md">{cat.label}</h3>
                             </div>
                         ))}
                     </div>
@@ -453,12 +453,12 @@ export default function Admin() {
             {activeTab === 'banner' && (
                 <div className="max-w-2xl mx-auto">
                     <div className="bg-white rounded-2xl shadow-sm border border-stone-200 overflow-hidden">
-                        <div className="bg-stone-50 border-b border-stone-200 p-6 text-stone-800"><h3 className="text-xl font-serif font-bold flex items-center gap-2"><Icons.Megaphone /> Editar Cinta Informativa</h3></div>
+                        <div className="bg-stone-50 border-b border-stone-200 p-6 text-stone-800"><h3 className="text-xl font-display font-extrabold flex items-center gap-2"><Icons.Megaphone /> Editar Cinta Informativa</h3></div>
                         <div className="p-6 md:p-8">
                             <label className="block font-bold text-stone-600 mb-2">Texto del Anuncio</label>
-                            <textarea rows="4" className="w-full p-4 bg-stone-50 border border-stone-200 rounded-xl focus:ring-2 focus:ring-rose-200 focus:border-rose-400 focus:outline-none font-medium text-stone-700" value={marqueeText} onChange={(e) => setMarqueeText(e.target.value)} />
-                            <div className="mt-6 bg-rose-50 p-4 rounded-xl border border-rose-100"><p className="text-xs font-bold text-rose-800 uppercase mb-2">Previsualización:</p><div className="overflow-hidden whitespace-nowrap bg-stone-800 py-2 px-4 rounded text-rose-50 text-xs font-bold">{marqueeText}</div></div>
-                            <button onClick={handleSaveBanner} className="w-full mt-6 bg-rose-500 text-white py-4 rounded-xl font-bold hover:bg-rose-600 transition-colors shadow-sm flex justify-center items-center gap-2"><Icons.Check /> Guardar Cambios</button>
+                            <textarea rows="4" className="w-full p-4 bg-stone-50 border border-stone-200 rounded-xl focus:ring-2 focus:ring-brand-200 focus:border-brand-400 focus:outline-none font-medium text-stone-700" value={marqueeText} onChange={(e) => setMarqueeText(e.target.value)} />
+                            <div className="mt-6 bg-brand-50 p-4 rounded-xl border border-brand-100"><p className="text-xs font-bold text-brand-800 uppercase mb-2">Previsualización:</p><div className="overflow-hidden whitespace-nowrap bg-stone-800 py-2 px-4 rounded text-brand-50 text-xs font-bold">{marqueeText}</div></div>
+                            <button onClick={handleSaveBanner} className="w-full mt-6 bg-brand-500 text-white py-4 rounded-xl font-bold hover:bg-brand-600 transition-colors shadow-sm flex justify-center items-center gap-2"><Icons.Check /> Guardar Cambios</button>
                         </div>
                     </div>
                 </div>
@@ -471,43 +471,43 @@ export default function Admin() {
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-900/40 backdrop-blur-sm overflow-y-auto">
             <div className="bg-white w-full max-w-2xl rounded-3xl shadow-xl overflow-hidden flex flex-col max-h-[90dvh] animate-fade-in my-auto">
                 <div className="p-6 border-b border-stone-100 flex justify-between items-center bg-stone-50">
-                    <h2 className="text-xl font-serif font-bold text-stone-800">{currentProduct.id ? 'Editar Producto' : 'Nuevo Producto'}</h2>
+                    <h2 className="text-xl font-display font-extrabold text-stone-800">{currentProduct.id ? 'Editar Producto' : 'Nuevo Producto'}</h2>
                     <button onClick={() => setIsProductModalOpen(false)} className="text-stone-400 hover:text-stone-800"><Icons.X /></button>
                 </div>
                 <form onSubmit={handleSaveProduct} className="p-6 md:p-8 overflow-y-auto space-y-6">
                     <div className="flex flex-col md:flex-row gap-6">
                         <div className="w-full md:w-1/3">
                             <label className="block text-sm font-bold text-stone-600 mb-2">Imagen Local</label>
-                            <div className="aspect-square rounded-2xl bg-stone-50 border-2 border-dashed border-stone-200 flex flex-col items-center justify-center overflow-hidden relative group hover:border-rose-400 transition-colors">
+                            <div className="aspect-square rounded-2xl bg-stone-50 border-2 border-dashed border-stone-200 flex flex-col items-center justify-center overflow-hidden relative group hover:border-brand-400 transition-colors">
                                 {currentProduct.image && !currentProduct.image.startsWith('http') ? <img src={currentProduct.image} className="w-full h-full object-cover" /> : <div className="text-stone-400 text-center p-4"><Icons.Upload /><span className="text-xs block mt-2">Subir Foto</span></div>}
                                 <input type="file" accept="image/*" className="absolute inset-0 opacity-0 cursor-pointer" onChange={(e) => handleImageChange(e, false)} />
                                 <div className="absolute inset-0 bg-stone-900/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none backdrop-blur-sm"><span className="text-white text-xs font-bold">Cambiar</span></div>
                             </div>
                             <div className="mt-4">
                                 <label className="block text-xs font-bold text-stone-500 mb-1">O pega una URL (Link):</label>
-                                <input type="url" placeholder="https://..." className="w-full p-2.5 text-base md:text-xs bg-stone-50 border border-stone-200 rounded-lg focus:border-rose-400 focus:outline-none" value={currentProduct.image} onChange={(e) => { setFileToUpload(null); setCurrentProduct({...currentProduct, image: e.target.value})}} />
+                                <input type="url" placeholder="https://..." className="w-full p-2.5 text-base md:text-xs bg-stone-50 border border-stone-200 rounded-lg focus:border-brand-400 focus:outline-none" value={currentProduct.image} onChange={(e) => { setFileToUpload(null); setCurrentProduct({...currentProduct, image: e.target.value})}} />
                                 {currentProduct.image && currentProduct.image.startsWith('http') && (
                                    <div className="mt-2 text-xs text-green-600 font-bold flex items-center gap-1"><Icons.Check /> Usando imagen por URL</div>
                                 )}
                             </div>
                         </div>
                         <div className="w-full md:w-2/3 space-y-4">
-                            <div><label className="block text-sm font-bold text-stone-600 mb-1">Nombre</label><input required type="text" className="w-full p-3 bg-stone-50 border border-stone-200 rounded-xl focus:border-rose-400 focus:outline-none" value={currentProduct.name} onChange={(e) => setCurrentProduct({...currentProduct, name: e.target.value})} /></div>
+                            <div><label className="block text-sm font-bold text-stone-600 mb-1">Nombre</label><input required type="text" className="w-full p-3 bg-stone-50 border border-stone-200 rounded-xl focus:border-brand-400 focus:outline-none" value={currentProduct.name} onChange={(e) => setCurrentProduct({...currentProduct, name: e.target.value})} /></div>
                             <div className="grid grid-cols-2 gap-4">
-                                <div><label className="block text-sm font-bold text-stone-600 mb-1">Precio ($)</label><input required type="number" className="w-full p-3 bg-stone-50 border border-stone-200 rounded-xl focus:border-rose-400 focus:outline-none" value={currentProduct.price} onChange={(e) => setCurrentProduct({...currentProduct, price: e.target.value})} /></div>
+                                <div><label className="block text-sm font-bold text-stone-600 mb-1">Precio ($)</label><input required type="number" className="w-full p-3 bg-stone-50 border border-stone-200 rounded-xl focus:border-brand-400 focus:outline-none" value={currentProduct.price} onChange={(e) => setCurrentProduct({...currentProduct, price: e.target.value})} /></div>
                                 <div>
                                     <label className="block text-sm font-bold text-stone-600 mb-1">Categoría</label>
-                                    <select className="w-full p-3 bg-stone-50 border border-stone-200 rounded-xl focus:border-rose-400 focus:outline-none" value={currentProduct.category} onChange={(e) => setCurrentProduct({...currentProduct, category: e.target.value})}>
+                                    <select className="w-full p-3 bg-stone-50 border border-stone-200 rounded-xl focus:border-brand-400 focus:outline-none" value={currentProduct.category} onChange={(e) => setCurrentProduct({...currentProduct, category: e.target.value})}>
                                         {categories.map(c => <option key={c.id} value={c.id}>{c.label}</option>)}
                                     </select>
                                 </div>
                             </div>
-                            <div><label className="block text-sm font-bold text-stone-600 mb-1">Descripción</label><textarea rows="3" className="w-full p-3 bg-stone-50 border border-stone-200 rounded-xl focus:border-rose-400 focus:outline-none" value={currentProduct.description} onChange={(e) => setCurrentProduct({...currentProduct, description: e.target.value})} /></div>
+                            <div><label className="block text-sm font-bold text-stone-600 mb-1">Descripción</label><textarea rows="3" className="w-full p-3 bg-stone-50 border border-stone-200 rounded-xl focus:border-brand-400 focus:outline-none" value={currentProduct.description} onChange={(e) => setCurrentProduct({...currentProduct, description: e.target.value})} /></div>
                         </div>
                     </div>
                     <div className="pt-4 border-t border-stone-100 flex gap-4">
                         <button type="button" onClick={() => setIsProductModalOpen(false)} className="flex-1 py-3 font-bold text-stone-500 hover:bg-stone-50 rounded-xl transition-colors">Cancelar</button>
-                        <button type="submit" disabled={isSaving} className="flex-1 py-3 bg-rose-500 text-white font-bold rounded-xl hover:bg-rose-600 transition-colors shadow-sm flex items-center justify-center gap-2">{isSaving ? "Guardando..." : 'Guardar'}</button>
+                        <button type="submit" disabled={isSaving} className="flex-1 py-3 bg-brand-500 text-white font-bold rounded-xl hover:bg-brand-600 transition-colors shadow-sm flex items-center justify-center gap-2">{isSaving ? "Guardando..." : 'Guardar'}</button>
                     </div>
                 </form>
             </div>
@@ -519,14 +519,14 @@ export default function Admin() {
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-900/40 backdrop-blur-sm overflow-y-auto">
             <div className="bg-white w-full max-w-lg rounded-3xl shadow-xl overflow-hidden flex flex-col max-h-[90dvh] animate-fade-in my-auto">
                 <div className="p-6 border-b border-stone-100 flex justify-between items-center bg-stone-50">
-                    <h2 className="text-xl font-serif font-bold text-stone-800">{currentCategory.id.startsWith('cat_') ? 'Nueva Categoría' : 'Editar Categoría'}</h2>
+                    <h2 className="text-xl font-display font-extrabold text-stone-800">{currentCategory.id.startsWith('cat_') ? 'Nueva Categoría' : 'Editar Categoría'}</h2>
                     <button onClick={() => setIsCategoryModalOpen(false)} className="text-stone-400 hover:text-stone-800"><Icons.X /></button>
                 </div>
                 <form onSubmit={handleSaveCategory} className="p-6 md:p-8 overflow-y-auto space-y-6">
                     <div className="space-y-4">
                         <div>
                             <label className="block text-sm font-bold text-stone-600 mb-1">Nombre de Categoría</label>
-                            <input required type="text" className="w-full p-3 bg-stone-50 border border-stone-200 rounded-xl focus:border-rose-400 focus:outline-none" value={currentCategory.label} onChange={(e) => setCurrentCategory({...currentCategory, label: e.target.value})} />
+                            <input required type="text" className="w-full p-3 bg-stone-50 border border-stone-200 rounded-xl focus:border-brand-400 focus:outline-none" value={currentCategory.label} onChange={(e) => setCurrentCategory({...currentCategory, label: e.target.value})} />
                         </div>
                         <div className="flex gap-4 items-center">
                             <div className="w-32 aspect-square rounded-xl bg-stone-50 border-2 border-dashed border-stone-200 flex flex-col items-center justify-center overflow-hidden relative group">
@@ -535,7 +535,7 @@ export default function Admin() {
                             </div>
                             <div className="flex-1 space-y-2">
                                 <label className="block text-xs font-bold text-stone-500">URL de Imagen (Link):</label>
-                                <input type="url" placeholder="https://..." className="w-full p-3 text-base md:text-sm bg-stone-50 border border-stone-200 rounded-xl focus:border-rose-400 focus:outline-none" value={currentCategory.image} onChange={(e) => { setFileToUpload(null); setCurrentCategory({...currentCategory, image: e.target.value})}} />
+                                <input type="url" placeholder="https://..." className="w-full p-3 text-base md:text-sm bg-stone-50 border border-stone-200 rounded-xl focus:border-brand-400 focus:outline-none" value={currentCategory.image} onChange={(e) => { setFileToUpload(null); setCurrentCategory({...currentCategory, image: e.target.value})}} />
                                 {currentCategory.image && currentCategory.image.startsWith('http') && (
                                    <div className="text-xs text-green-600 font-bold flex items-center gap-1"><Icons.Check /> Link activo</div>
                                 )}
@@ -544,7 +544,7 @@ export default function Admin() {
                     </div>
                     <div className="pt-4 border-t border-stone-100 flex gap-4">
                         <button type="button" onClick={() => setIsCategoryModalOpen(false)} className="flex-1 py-3 font-bold text-stone-500 hover:bg-stone-50 rounded-xl transition-colors">Cancelar</button>
-                        <button type="submit" disabled={isSaving} className="flex-1 py-3 bg-rose-500 text-white font-bold rounded-xl hover:bg-rose-600 transition-colors shadow-sm flex items-center justify-center gap-2">{isSaving ? "Guardando..." : 'Guardar Categoría'}</button>
+                        <button type="submit" disabled={isSaving} className="flex-1 py-3 bg-brand-500 text-white font-bold rounded-xl hover:bg-brand-600 transition-colors shadow-sm flex items-center justify-center gap-2">{isSaving ? "Guardando..." : 'Guardar Categoría'}</button>
                     </div>
                 </form>
             </div>

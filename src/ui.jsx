@@ -42,7 +42,7 @@ const ToastContext = createContext(null);
 const TONES = {
   success: { box: 'bg-emerald-50 border-emerald-200 text-emerald-800', dot: 'bg-emerald-500' },
   error:   { box: 'bg-red-50 border-red-200 text-red-800',             dot: 'bg-red-500' },
-  info:    { box: 'bg-white border-stone-200 text-stone-700',          dot: 'bg-rose-500' },
+  info:    { box: 'bg-white border-stone-200 text-stone-700',          dot: 'bg-brand-500' },
 };
 
 export function ToastProvider({ children }) {
@@ -99,11 +99,11 @@ export function ToastProvider({ children }) {
       {confirmState && (
         <div className="fixed inset-0 z-[90] flex items-center justify-center p-4 bg-stone-900/40 backdrop-blur-sm animate-fade-in" onClick={() => closeConfirm(false)}>
           <div role="alertdialog" aria-modal="true" className="toast-in bg-white w-full max-w-sm rounded-3xl shadow-xl p-6" onClick={(e) => e.stopPropagation()}>
-            <h3 className="text-lg font-serif font-bold text-stone-800">{confirmState.title}</h3>
+            <h3 className="text-lg font-display font-extrabold text-stone-800">{confirmState.title}</h3>
             {confirmState.message && <p className="text-sm text-stone-500 mt-2 leading-relaxed">{confirmState.message}</p>}
             <div className="flex gap-3 mt-6">
               <button onClick={() => closeConfirm(false)} className="flex-1 py-3 font-bold text-stone-500 bg-stone-50 hover:bg-stone-100 rounded-xl transition-colors text-sm">Cancelar</button>
-              <button autoFocus onClick={() => closeConfirm(true)} className={`flex-1 py-3 font-bold text-white rounded-xl transition-colors text-sm shadow-sm ${confirmState.danger ? 'bg-red-500 hover:bg-red-600' : 'bg-rose-500 hover:bg-rose-600'}`}>{confirmState.confirmLabel}</button>
+              <button autoFocus onClick={() => closeConfirm(true)} className={`flex-1 py-3 font-bold text-white rounded-xl transition-colors text-sm shadow-sm ${confirmState.danger ? 'bg-red-500 hover:bg-red-600' : 'bg-brand-500 hover:bg-brand-600'}`}>{confirmState.confirmLabel}</button>
             </div>
           </div>
         </div>

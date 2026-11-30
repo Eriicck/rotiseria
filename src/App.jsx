@@ -1,8 +1,11 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { initializeApp } from "firebase/app";
-import { Reveal } from './ui.jsx';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import { initializeApp, getApps } from "firebase/app";
 import { getFirestore, collection, onSnapshot, doc } from 'firebase/firestore';
+import { Reveal } from './ui.jsx';
 
+/* ============================================================
+   CONFIGURACIÓN
+   ============================================================ */
 const firebaseConfig = {
   apiKey: "AIzaSyCiymF8VaRWbKexOpM7kLQvwh7PzP2kgkE",
   authDomain: "rotiserias-react.firebaseapp.com",
@@ -12,506 +15,713 @@ const firebaseConfig = {
   appId: "1:113354389545:web:b3378a1f9f2116b09b8438",
   measurementId: "G-NPS9SJFNX4"
 };
-
-const appFirebase = initializeApp(firebaseConfig);
+const appFirebase = getApps().length ? getApps()[0] : initializeApp(firebaseConfig);
 const db = getFirestore(appFirebase);
 
-const WHATSAPP_NUMBER = "5491138768032"; // Número de WhatsApp para pedidos
-const WHATSAPP_DISPLAY = "11 3876-8032";   // Cómo se muestra en pantalla
+const WHATSAPP_NUMBER = "5491138768032";
+const WHATSAPP_DISPLAY = "11 3876-8032";
 const WHATSAPP_HELLO = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent('¡Hola Rotisería Al Paso! Quiero hacer una consulta.')}`;
-const HEADER_IMAGES = [
-  "https://images.unsplash.com/photo-1495147466023-ac5c588e2e94?q=80&w=2070&auto=format&fit=crop",
-  "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?q=80&w=2070&auto=format&fit=crop",
-  "https://images.unsplash.com/photo-1473093295043-cdd812d0e601?q=80&w=2070&auto=format&fit=crop"
+const INSTAGRAM = "rotiseriaalpaso";
+
+const HERO_IMAGES = [
+  "https://images.unsplash.com/photo-1599921841143-819065a55cc6?q=80&w=1800&auto=format&fit=crop",
+  "https://images.unsplash.com/photo-1513104890138-7c749659a591?q=80&w=1800&auto=format&fit=crop",
+  "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?q=80&w=1800&auto=format&fit=crop",
+];
+const FALLBACK_IMG = "https://images.unsplash.com/photo-1495147466023-ac5c588e2e94?q=80&w=600&auto=format&fit=crop";
+
+// Combos de empanadas (mismo negocio que antes)
+const EMPANADA_OPTIONS = [
+  { key: '1',  label: '1 unidad',        suffix: ' (1 unid.)',   qty: 1,  discount: 0 },
+  { key: '3',  label: '3 unidades',      suffix: ' (3 unid.)',   qty: 3,  discount: 0 },
+  { key: '6',  label: 'Media docena',    suffix: ' (Media Doc.)', qty: 6,  discount: 0.10 },
+  { key: '12', label: 'Docena',          suffix: ' (1 Docena)',  qty: 12, discount: 0.15 },
 ];
 
-// --- NUEVA CONSTANTE PARA EL FOOTER ---
-const FOOTER_IMAGE = "https://firebasestorage.googleapis.com/v0/b/pedido-digital-online.firebasestorage.app/o/footer_rotiseria.png?alt=media&token=09c15bf3-0f80-4c7b-8934-a6a038822d25";
+const money = (n) => `$${Number(n || 0).toLocaleString('es-AR')}`;
 
-const Icons = {
-  Cart: () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>,
-  Search: () => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>,
-  Plus: () => <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>,
-  Minus: () => <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14"/></svg>,
-  Close: () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>,
-  Bike: () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M5.5 17a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Zm13 0a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z"/><path d="M2 17h1.5"/><path d="M19 17h3"/><path d="M8 17h5.5"/><path d="M16.5 12H8L6 4H3"/><path d="M21 9h-7l-1 3h9l-1 5Z"/></svg>,
-  Store: () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7"/><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="M15 22v-4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4"/><path d="M2 7h20"/><path d="M22 7v3a2 2 0 0 1-2 2v0a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 16 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 12 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 8 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 4 12v0a2 2 0 0 1-2-2V7"/></svg>,
-  ArrowRight: () => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>,
-  ArrowLeft: () => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>,
-  Code: () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>,
-  Instagram: () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect width="20" height="20" x="2" y="2" rx="5" ry="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><line x1="17.5" x2="17.51" y1="6.5" y2="6.5"/></svg>,
-  Heart: () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>,
-  Whatsapp: () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.008-.57-.008-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z"/></svg>,
+/* ============================================================
+   ÍCONOS (trazo, 24px)
+   ============================================================ */
+const Svg = ({ children, size = 20, className = '', strokeWidth = 2 }) => (
+  <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">{children}</svg>
+);
+const I = {
+  Bag:    (p) => <Svg {...p}><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></Svg>,
+  Search: (p) => <Svg {...p}><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></Svg>,
+  Plus:   (p) => <Svg strokeWidth={2.5} {...p}><path d="M5 12h14"/><path d="M12 5v14"/></Svg>,
+  Minus:  (p) => <Svg strokeWidth={2.5} {...p}><path d="M5 12h14"/></Svg>,
+  X:      (p) => <Svg {...p}><path d="M18 6 6 18"/><path d="m6 6 12 12"/></Svg>,
+  Back:   (p) => <Svg {...p}><path d="m15 18-6-6 6-6"/></Svg>,
+  Arrow:  (p) => <Svg {...p}><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></Svg>,
+  Bike:   (p) => <Svg {...p}><circle cx="5.5" cy="17.5" r="3.5"/><circle cx="18.5" cy="17.5" r="3.5"/><path d="M15 6a1 1 0 1 0 0-2 1 1 0 0 0 0 2zm-3 11.5V14l-3-3 4-3 2 3h2"/></Svg>,
+  Store:  (p) => <Svg {...p}><path d="m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7"/><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="M15 22v-4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4"/><path d="M2 7h20"/></Svg>,
+  Cash:   (p) => <Svg {...p}><rect width="20" height="12" x="2" y="6" rx="2"/><circle cx="12" cy="12" r="2"/><path d="M6 12h.01M18 12h.01"/></Svg>,
+  Card:   (p) => <Svg {...p}><rect width="20" height="14" x="2" y="5" rx="2"/><path d="M2 10h20"/></Svg>,
+  Check:  (p) => <Svg strokeWidth={2.5} {...p}><path d="M20 6 9 17l-5-5"/></Svg>,
+  Trash:  (p) => <Svg {...p}><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></Svg>,
+  Insta:  (p) => <Svg {...p}><rect width="20" height="20" x="2" y="2" rx="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><path d="M17.5 6.5h.01"/></Svg>,
+  Code:   (p) => <Svg {...p}><path d="m16 18 6-6-6-6"/><path d="m8 6-6 6 6 6"/></Svg>,
+  Wa: ({ size = 20, className = '' }) => (
+    <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.008-.57-.008-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z"/></svg>
+  ),
 };
 
-const QuantityControl = ({ quantity, onIncrease, onDecrease, size = 'md' }) => {
-  const btnClass = `flex items-center justify-center rounded-full bg-stone-100 hover:bg-rose-500 hover:text-white transition-colors ${size === 'sm' ? 'w-6 h-6' : 'w-8 h-8'}`;
+/* ============================================================
+   HOJA DESLIZABLE: abajo en celular, lateral en escritorio
+   ============================================================ */
+function Sheet({ open, onClose, side = true, labelledBy, children }) {
+  useEffect(() => {
+    if (!open) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKey = (e) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', onKey);
+    return () => { document.body.style.overflow = prev; window.removeEventListener('keydown', onKey); };
+  }, [open, onClose]);
+
+  if (!open) return null;
+  const grip = <div className="md:hidden flex justify-center pt-2.5 pb-1"><span className="w-10 h-1.5 rounded-full bg-stone-300" /></div>;
   return (
-    <div className="flex items-center gap-3 bg-white rounded-full border border-stone-200 px-2 py-1 shadow-sm">
-      <button onClick={onDecrease} className={btnClass}><Icons.Minus /></button>
-      <span className={`font-bold text-stone-800 ${size === 'sm' ? 'text-sm' : 'text-base'}`}>{quantity}</span>
-      <button onClick={onIncrease} className={btnClass}><Icons.Plus /></button>
+    <div className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-labelledby={labelledBy}>
+      <div className="sheet-backdrop absolute inset-0 bg-ink/55 backdrop-blur-[2px]" onClick={onClose} />
+      {side ? (
+        <div className="sheet-panel sheet-side absolute inset-x-0 bottom-0 max-h-[92dvh] bg-[#F7F5F2] rounded-t-[28px] flex flex-col shadow-2xl md:inset-y-0 md:left-auto md:right-0 md:w-[min(460px,100vw)] md:max-h-none md:rounded-none md:rounded-l-[28px]">
+          {grip}{children}
+        </div>
+      ) : (
+        <div className="absolute inset-0 flex items-end md:items-center md:justify-center md:p-6 pointer-events-none">
+          <div className="sheet-panel pointer-events-auto relative w-full md:w-[440px] max-h-[92dvh] bg-[#F7F5F2] rounded-t-[28px] md:rounded-[28px] flex flex-col shadow-2xl">
+            {grip}{children}
+          </div>
+        </div>
+      )}
     </div>
   );
-};
+}
 
+/* ============================================================
+   CONTADOR (− 2 +)
+   ============================================================ */
+function Stepper({ qty, onMinus, onPlus, dark = true, size = 'md' }) {
+  const h = size === 'sm' ? 'h-8' : 'h-9';
+  const b = size === 'sm' ? 'w-8' : 'w-9';
+  return (
+    <div className={`inline-flex items-center ${h} rounded-full ${dark ? 'bg-ink text-white' : 'bg-white text-ink border border-stone-300'} shadow-sm`}>
+      <button type="button" onClick={onMinus} className={`${b} ${h} grid place-items-center rounded-full hover:bg-white/10`} aria-label="Quitar uno">
+        {qty === 1 ? <I.Trash size={15} /> : <I.Minus size={15} />}
+      </button>
+      <span key={qty} className="pop min-w-[1.5rem] text-center text-sm font-bold tabular-nums">{qty}</span>
+      <button type="button" onClick={onPlus} className={`${b} ${h} grid place-items-center rounded-full hover:bg-white/10`} aria-label="Agregar uno">
+        <I.Plus size={15} />
+      </button>
+    </div>
+  );
+}
+
+/* ============================================================
+   TARJETA DE PRODUCTO (horizontal, estilo apps de delivery)
+   ============================================================ */
+function ProductCard({ product, image, qty, combos, onAdd, onMinus }) {
+  const isEmpanada = product.category === 'empanadas';
+  return (
+    <article className="group relative flex gap-4 p-3.5 sm:p-4 bg-white rounded-2xl border border-stone-200/80 hover:border-stone-300 hover:shadow-[0_8px_30px_-12px_rgba(27,23,20,0.25)] transition-all duration-300 h-full">
+      <button type="button" onClick={onAdd} className="absolute inset-0 rounded-2xl z-0" aria-label={`Agregar ${product.name}`} />
+      <div className="relative z-[1] flex-1 min-w-0 flex flex-col pointer-events-none">
+        <h3 className="font-semibold text-[15px] sm:text-base leading-snug text-ink">{product.name}</h3>
+        {product.description
+          ? <p className="text-[13px] sm:text-sm text-ink-muted leading-relaxed line-clamp-2 mt-1">{product.description}</p>
+          : isEmpanada && <p className="text-[13px] text-ink-muted mt-1">Por unidad, media docena o docena</p>}
+        <div className="mt-auto pt-3 flex items-center gap-2 flex-wrap">
+          <span className="font-bold text-[15px] tabular-nums">{money(product.price)}</span>
+          {isEmpanada && <span className="text-[11px] font-bold uppercase tracking-wide text-mostaza-700 bg-mostaza-100 px-2 py-0.5 rounded-full">Hasta 15% off</span>}
+        </div>
+      </div>
+      <div className="relative z-[1] shrink-0 w-[104px] h-[104px] sm:w-28 sm:h-28 pointer-events-none">
+        <img src={image} alt="" loading="lazy" className="w-full h-full object-cover rounded-xl bg-stone-100 transition-transform duration-500 group-hover:scale-[1.03] pointer-events-none" />
+        <div className="absolute -bottom-2 -right-2 pointer-events-auto">
+          {!isEmpanada && qty > 0 ? (
+            <Stepper qty={qty} size="sm" onMinus={onMinus} onPlus={onAdd} />
+          ) : (
+            <button type="button" onClick={onAdd} className="relative w-10 h-10 rounded-full bg-white text-ink border border-stone-200 shadow-md grid place-items-center hover:bg-mostaza-400 hover:border-mostaza-400 active:scale-90 transition-all" aria-label={`Agregar ${product.name}`}>
+              <I.Plus size={18} />
+              {isEmpanada && combos > 0 && <span className="absolute -top-1.5 -right-1.5 min-w-[20px] h-5 px-1 rounded-full bg-brand-500 text-white text-[11px] font-bold grid place-items-center">{combos}</span>}
+            </button>
+          )}
+        </div>
+      </div>
+    </article>
+  );
+}
+
+/* ============================================================
+   APP
+   ============================================================ */
 export default function App() {
-  const [cart, setCart] = useState([]);
-  const [searchTerm, setSearchTerm] = useState("");
-  const [categoryFilter, setCategoryFilter] = useState("all");
-  const [sortOption, setSortOption] = useState("default");
-  const [isMobile, setIsMobile] = useState(false);
-  const [isCartOpen, setIsCartOpen] = useState(false);
-  const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
-  const [empanadaModal, setEmpanadaModal] = useState(null);
-  const [currentHeaderIndex, setCurrentHeaderIndex] = useState(0);
-  const [currentPage, setCurrentPage] = useState(1);
-  const menuRef = useRef(null);
-  
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
-  const [marqueeText, setMarqueeText] = useState("Cargando...");
+  const [marqueeText, setMarqueeText] = useState("");
   const [isLoading, setIsLoading] = useState(true);
 
+  const [cart, setCart] = useState(() => {
+    try { return JSON.parse(localStorage.getItem('alpaso_cart') || '[]'); } catch { return []; }
+  });
+  const [searchTerm, setSearchTerm] = useState("");
+  const [activeCat, setActiveCat] = useState(null);
+  const [heroIndex, setHeroIndex] = useState(0);
+  const [isCartOpen, setIsCartOpen] = useState(false);
+  const [cartStep, setCartStep] = useState('cart'); // cart | details
+  const [empanadaModal, setEmpanadaModal] = useState(null);
+  const [triedSubmit, setTriedSubmit] = useState(false);
+  const [checkoutData, setCheckoutData] = useState({
+    type: 'delivery', paymentMethod: '', cashAmount: '', name: '', phone: '', address: '', number: '', crossStreets: ''
+  });
+
+  const menuRef = useRef(null);
+  const chipsRef = useRef(null);
+  const sectionRefs = useRef({});
+
+  /* ---------- Datos en vivo desde Firebase ---------- */
   useEffect(() => {
     const unsubProd = onSnapshot(collection(db, "products"), (snap) => {
       setProducts(snap.docs.map(d => ({ id: d.id, ...d.data() })));
       setIsLoading(false);
     });
-    // Ahora las categorías vienen de Firebase
     const unsubCats = onSnapshot(collection(db, "categories"), (snap) => {
-      let cats = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-      setCategories(cats.sort((a,b) => a.order - b.order));
+      const cats = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      setCategories(cats.sort((a, b) => a.order - b.order));
     });
     const unsubSett = onSnapshot(doc(db, "settings", "main_settings"), (d) => {
-       if(d.exists()) setMarqueeText(d.data().marqueeText);
-       else setMarqueeText("✨ Sabores que enamoran • Envíos a todo el barrio");
+      setMarqueeText(d.exists() ? d.data().marqueeText : "Sabores que enamoran • Envíos a todo el barrio");
     });
     return () => { unsubProd(); unsubCats(); unsubSett(); };
   }, []);
 
-  const [checkoutData, setCheckoutData] = useState({
-    type: 'delivery', paymentMethod: '', cashAmount: '', name: '', phone: '', address: '', number: '', crossStreets: ''
-  });
-  const phoneDigits = checkoutData.phone.replace(/\D/g, '');
-  const isPhoneValid = phoneDigits.length >= 8;
+  useEffect(() => {
+    try { localStorage.setItem('alpaso_cart', JSON.stringify(cart)); } catch { /* sin almacenamiento */ }
+  }, [cart]);
 
   useEffect(() => {
-    const checkMobile = () => setIsMobile(window.innerWidth < 768);
-    checkMobile();
-    window.addEventListener('resize', checkMobile);
-    return () => window.removeEventListener('resize', checkMobile);
+    const t = setInterval(() => setHeroIndex(i => (i + 1) % HERO_IMAGES.length), 5000);
+    return () => clearInterval(t);
   }, []);
 
-  const itemsPerPage = isMobile ? 5 : 8;
-
-  useEffect(() => {
-    const interval = setInterval(() => setCurrentHeaderIndex(prev => (prev + 1) % HEADER_IMAGES.length), 4000);
-    return () => clearInterval(interval);
-  }, []);
-
-  // Modificado para aceptar directamente un objeto "producto combo" completo
-  const addToCart = (product, quantityToAdd = 1) => {
+  /* ---------- Carrito ---------- */
+  const addToCart = useCallback((product, quantityToAdd = 1) => {
     setCart(prev => {
       const existing = prev.find(item => item.id === product.id);
       if (existing) return prev.map(item => item.id === product.id ? { ...item, quantity: item.quantity + quantityToAdd } : item);
       return [...prev, { ...product, quantity: quantityToAdd }];
     });
-  };
+  }, []);
 
-  const updateQuantity = (id, delta) => {
-    setCart(prev => prev.map(item => {
-      if (item.id === id) return { ...item, quantity: Math.max(0, item.quantity + delta) };
-      return item;
-    }).filter(item => item.quantity > 0));
-  };
+  const updateQuantity = useCallback((id, delta) => {
+    setCart(prev => prev.map(item => item.id === id ? { ...item, quantity: Math.max(0, item.quantity + delta) } : item)
+      .filter(item => item.quantity > 0));
+  }, []);
 
-  const cartTotal = useMemo(() => cart.reduce((total, item) => total + (item.price * item.quantity), 0), [cart]);
+  const cartTotal = useMemo(() => cart.reduce((t, item) => t + item.price * item.quantity, 0), [cart]);
+  const cartCount = useMemo(() => cart.reduce((t, item) => t + item.quantity, 0), [cart]);
+  const qtyOf = (id) => cart.find(i => i.id === id)?.quantity || 0;
+  const combosOf = (id) => cart.filter(i => String(i.id).startsWith(id + '_')).reduce((t, i) => t + i.quantity, 0);
 
-  const handleCategorySelect = (catId) => {
-    setCategoryFilter(catId);
+  const imageFor = (p) => p.image || categories.find(c => c.id === p.category)?.image || FALLBACK_IMG;
+
+  /* ---------- Menú agrupado por categoría ---------- */
+  const grouped = useMemo(() => {
+    const byCat = categories.map(cat => ({ cat, items: products.filter(p => p.category === cat.id) })).filter(g => g.items.length);
+    const known = new Set(categories.map(c => c.id));
+    const orphans = products.filter(p => !known.has(p.category));
+    if (orphans.length) byCat.push({ cat: { id: '_otros', label: 'Otros' }, items: orphans });
+    return byCat;
+  }, [categories, products]);
+
+  const searchResults = useMemo(() => {
+    const q = searchTerm.trim().toLowerCase();
+    if (!q) return null;
+    return products.filter(p => p.name.toLowerCase().includes(q) || (p.description || '').toLowerCase().includes(q));
+  }, [searchTerm, products]);
+
+  // Resalta la categoría que se está viendo
+  useEffect(() => {
+    if (searchResults) return;
+    const els = Object.values(sectionRefs.current).filter(Boolean);
+    if (!els.length || typeof IntersectionObserver === 'undefined') return;
+    const io = new IntersectionObserver((entries) => {
+      const visible = entries.filter(e => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
+      if (visible) setActiveCat(visible.target.dataset.cat);
+    }, { rootMargin: '-140px 0px -60% 0px' });
+    els.forEach(el => io.observe(el));
+    return () => io.disconnect();
+  }, [grouped, searchResults]);
+
+  // Mantiene el chip activo a la vista
+  useEffect(() => {
+    if (!activeCat || !chipsRef.current) return;
+    const chip = chipsRef.current.querySelector(`[data-chip="${activeCat}"]`);
+    if (chip) chip.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+  }, [activeCat]);
+
+  const goToCategory = (catId) => {
     setSearchTerm("");
-    setCurrentPage(1);
-    menuRef.current?.scrollIntoView({ behavior: 'smooth' });
+    requestAnimationFrame(() => {
+      const el = sectionRefs.current[catId] || menuRef.current;
+      el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
   };
 
-  const filteredProducts = useMemo(() => {
-    let items = products; 
-    if (categoryFilter !== 'all') items = items.filter(p => p.category === categoryFilter);
-    if (searchTerm) items = items.filter(p => p.name.toLowerCase().includes(searchTerm.toLowerCase()));
-    return items;
-  }, [searchTerm, categoryFilter, sortOption, products]);
+  const handleAdd = (product) => {
+    if (product.category === 'empanadas') setEmpanadaModal(product);
+    else addToCart(product);
+  };
 
-  const indexOfLastItem = currentPage * itemsPerPage;
-  const indexOfFirstItem = indexOfLastItem - itemsPerPage;
-  const currentItems = filteredProducts.slice(indexOfFirstItem, indexOfLastItem);
-  const totalPages = Math.ceil(filteredProducts.length / itemsPerPage);
+  /* ---------- Checkout ---------- */
+  const phoneDigits = checkoutData.phone.replace(/\D/g, '');
+  const errors = {
+    name: !checkoutData.name.trim() ? 'Escribí tu nombre.' : '',
+    phone: phoneDigits.length < 8 ? 'Escribí un teléfono válido (mínimo 8 números).' : '',
+    address: checkoutData.type === 'delivery' && !checkoutData.address.trim() ? 'Falta la calle.' : '',
+    number: checkoutData.type === 'delivery' && !checkoutData.number.trim() ? 'Falta la altura.' : '',
+    paymentMethod: !checkoutData.paymentMethod ? 'Elegí cómo vas a pagar.' : '',
+  };
+  const hasErrors = Object.values(errors).some(Boolean);
+  const showErr = (k) => triedSubmit && errors[k];
+  const setField = (k) => (e) => setCheckoutData(d => ({ ...d, [k]: e.target.value }));
 
   const handleCheckout = () => {
+    setTriedSubmit(true);
+    if (hasErrors) {
+      const first = Object.keys(errors).find(k => errors[k]);
+      document.getElementById(`co-${first}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      document.getElementById(`co-${first}`)?.focus({ preventScroll: true });
+      return;
+    }
     const { type, paymentMethod, cashAmount, name, phone, address, number, crossStreets } = checkoutData;
     let message = `*HOLA ROTISERÍA AL PASO! ✨ QUIERO HACER UN PEDIDO*\n\n*MI PEDIDO:*\n`;
     cart.forEach(item => { message += `▪ ${item.quantity}x ${item.name} ($${item.price * item.quantity})\n`; });
     message += `\n*TOTAL: $${cartTotal.toLocaleString('es-AR')}*\n----------------------------\n`;
-    
     if (type === 'delivery') {
       message += `🛵 *DELIVERY*\n👤 *Nombre:* ${name}\n📞 *Teléfono:* ${phone}\n📍 *Dirección:* ${address} ${number}\n`;
       if (crossStreets) message += `🛣 *Entre calles:* ${crossStreets}\n`;
     } else {
       message += `🏃 *RETIRO EN EL LOCAL*\n👤 *Nombre:* ${name}\n📞 *Teléfono:* ${phone}\n`;
     }
-    
     message += `\n💳 *PAGO CON:* ${paymentMethod === 'mercadopago' ? 'MercadoPago' : 'Efectivo'}`;
     if (paymentMethod === 'efectivo' && type === 'delivery' && cashAmount) {
       message += `\n💵 *ABONO CON:* $${cashAmount} (Calcular vuelto)`;
     }
-
     window.open(`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`, '_blank');
   };
 
+  const openCart = () => { setCartStep('cart'); setIsCartOpen(true); };
+  const closeCart = useCallback(() => setIsCartOpen(false), []);
+  const closeEmpanada = useCallback(() => setEmpanadaModal(null), []);
+
+  // Si el carrito queda vacío, se vuelve al paso 1
+  const step = cart.length === 0 ? 'cart' : cartStep;
+
+  /* ============================================================
+     RENDER
+     ============================================================ */
   return (
-    <div className="font-sans text-stone-800 bg-stone-50 min-h-dvh overflow-x-clip">
-        <style>{`
-            /* ESTILO DE SCROLLBAR FINO Y ELEGANTE (Modo Responsive para PC) */
-            .scrollbar-thin::-webkit-scrollbar { width: 5px; height: 5px; }
-            .scrollbar-thin::-webkit-scrollbar-track { background: transparent; }
-            .scrollbar-thin::-webkit-scrollbar-thumb { background: #d6d3d1; border-radius: 10px; }
-            .scrollbar-thin::-webkit-scrollbar-thumb:hover { background: #a8a29e; }
-            
-            .scrollbar-hide::-webkit-scrollbar { display: none; }
-            .scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
-            
-            @keyframes marquee { 0% { transform: translateX(0); } 100% { transform: translateX(-50%); } }
-            .animate-marquee { animation: marquee 20s linear infinite; }
-        `}</style>
-        
-      <section className="relative h-svh min-h-[30rem] overflow-hidden bg-stone-900 flex flex-col">
-        <div className="absolute top-0 left-0 right-0 z-20 bg-stone-900/80 text-rose-100 py-2 text-xs md:text-sm font-light tracking-widest uppercase backdrop-blur-md border-b border-white/10 overflow-hidden whitespace-nowrap">
-            <div className="animate-marquee flex gap-12">
-                {[...Array(5)].map((_, i) => <span key={i}>{marqueeText}</span>)}
-            </div>
-        </div>
-        {HEADER_IMAGES.map((img, index) => (
-          <div key={index} className={`absolute inset-0 bg-cover bg-center transition-opacity duration-1000 ease-in-out ${index === currentHeaderIndex ? 'opacity-60' : 'opacity-0'}`} style={{ backgroundImage: `url(${img})` }} />
+    <div className="min-h-dvh bg-[#F7F5F2] text-ink">
+
+      {/* ---------- PORTADA ---------- */}
+      <header className="relative isolate overflow-hidden bg-ink text-white">
+        {HERO_IMAGES.map((img, i) => (
+          <img key={img} src={img} alt="" fetchPriority={i === 0 ? 'high' : 'low'}
+            className={`absolute inset-0 -z-10 w-full h-full object-cover transition-opacity duration-[1500ms] ${i === heroIndex ? 'opacity-55' : 'opacity-0'}`} />
         ))}
-        <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-4 z-10 bg-gradient-to-t from-stone-900/60 to-transparent">
-          <h1 className="rise-in fluid-hero-title font-serif font-bold text-white tracking-tight drop-shadow-2xl mb-4">
-            ROTISERÍA <br className="md:hidden" /><span className="text-rose-400 italic">Al Paso</span>
-          </h1>
-          <p className="rise-in fluid-hero-sub text-white/90 font-light tracking-widest drop-shadow-md mb-8 md:mb-10" style={{ '--rise-delay': '150ms' }}>SABORES HECHOS CON AMOR</p>
-          <div className="rise-in flex flex-col sm:flex-row items-center gap-3 sm:gap-4 w-full sm:w-auto max-w-xs sm:max-w-none" style={{ '--rise-delay': '300ms' }}>
-             <button onClick={() => menuRef.current?.scrollIntoView({ behavior: 'smooth' })} className="w-full sm:w-auto bg-rose-500 hover:bg-rose-400 text-white font-bold py-4 px-10 rounded-full transition-all transform hover:scale-105 shadow-xl shadow-rose-500/30 uppercase text-sm tracking-wider">Ver Menú</button>
-             <a href={WHATSAPP_HELLO} target="_blank" rel="noopener noreferrer" className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-white/10 hover:bg-[#25D366] backdrop-blur-md border border-white/30 hover:border-[#25D366] text-white font-bold py-4 px-8 rounded-full transition-all transform hover:scale-105 text-sm tracking-wide">
-               <Icons.Whatsapp /> <span>Pedí al <span className="whitespace-nowrap">{WHATSAPP_DISPLAY}</span></span>
-             </a>
-          </div>
-          <p className="rise-in mt-6 text-white/70 text-xs md:text-sm tracking-wide flex items-center gap-2" style={{ '--rise-delay': '450ms' }}>
-            <Icons.Bike /> Delivery o retiro en el local
+        <div className="absolute inset-0 -z-10 bg-[linear-gradient(180deg,rgba(27,23,20,0.55)_0%,rgba(27,23,20,0.25)_40%,rgba(27,23,20,0.92)_100%)]" />
+
+        {/* Barra superior */}
+        <div className="mx-auto max-w-6xl px-4 md:px-8 pt-[max(1rem,env(safe-area-inset-top))] flex items-center justify-between gap-3">
+          <span className="font-display font-extrabold text-xl tracking-tight">AL PASO<span className="text-mostaza-400">.</span></span>
+          <a href={WHATSAPP_HELLO} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 h-10 pl-3 pr-4 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur border border-white/20 text-sm font-semibold transition-colors">
+            <I.Wa size={18} className="text-wa" /> <span className="tabular-nums">{WHATSAPP_DISPLAY}</span>
+          </a>
+        </div>
+
+        {/* Mensaje principal */}
+        <div className="mx-auto max-w-6xl px-4 md:px-8 pt-[clamp(3rem,12svh,8rem)] pb-[clamp(2.5rem,8svh,5rem)]">
+          <p className="rise-in inline-flex items-center gap-2 text-[12px] sm:text-[13px] font-bold uppercase tracking-[0.18em] text-mostaza-300">
+            <span className="w-6 h-px bg-mostaza-300" /> Rotisería de barrio
           </p>
+          <h1 className="rise-in t-hero font-display font-extrabold mt-4" style={{ '--rise-delay': '80ms' }}>
+            Al Paso<span className="text-mostaza-400">.</span>
+          </h1>
+          <p className="rise-in t-lead text-white/85 max-w-[34ch] mt-5 leading-relaxed" style={{ '--rise-delay': '160ms' }}>
+            Pizzas, empanadas, milanesas y más. Armá tu pedido acá y lo confirmamos por WhatsApp.
+          </p>
+          <div className="rise-in flex flex-col sm:flex-row gap-3 mt-8 max-w-sm sm:max-w-none" style={{ '--rise-delay': '240ms' }}>
+            <button onClick={() => menuRef.current?.scrollIntoView({ behavior: 'smooth' })} className="h-14 px-8 rounded-full bg-mostaza-400 hover:bg-mostaza-300 text-ink font-bold text-[15px] inline-flex items-center justify-center gap-2 transition-colors">
+              Ver el menú <I.Arrow size={18} />
+            </button>
+            <a href={WHATSAPP_HELLO} target="_blank" rel="noopener noreferrer" className="h-14 px-7 rounded-full border border-white/30 hover:bg-white hover:text-ink font-semibold text-[15px] inline-flex items-center justify-center gap-2 transition-colors">
+              <I.Wa size={18} /> Escribinos
+            </a>
+          </div>
+          <ul className="rise-in flex flex-wrap gap-x-5 gap-y-2 mt-8 text-[13px] text-white/75" style={{ '--rise-delay': '320ms' }}>
+            <li className="inline-flex items-center gap-1.5"><I.Bike size={16} /> Delivery</li>
+            <li className="inline-flex items-center gap-1.5"><I.Store size={16} /> Retiro en el local</li>
+            <li className="inline-flex items-center gap-1.5"><I.Card size={16} /> Efectivo o MercadoPago</li>
+          </ul>
+        </div>
+
+        {/* Cinta (se edita desde el admin) */}
+        {marqueeText && (
+          <div className="bg-mostaza-400 text-ink overflow-hidden whitespace-nowrap py-2.5 text-[13px] font-bold uppercase tracking-wider">
+            <div className="animate-marquee inline-flex gap-10 pr-10">
+              {[...Array(8)].map((_, i) => <span key={i} className="inline-flex items-center gap-10">{marqueeText}<span aria-hidden="true">✦</span></span>)}
+            </div>
+          </div>
+        )}
+      </header>
+
+      {/* ---------- CATEGORÍAS ---------- */}
+      <section className="mx-auto max-w-6xl pt-[clamp(2.5rem,7svh,4.5rem)]" aria-labelledby="cats-title">
+        <div className="px-4 md:px-8 flex items-end justify-between gap-4 mb-5">
+          <Reveal as="h2" id="cats-title" className="t-h2 font-display font-extrabold">¿Qué tenés ganas de comer?</Reveal>
+        </div>
+        <Reveal className="rail lg:grid lg:grid-cols-6 gap-3 md:gap-4 px-4 md:px-8 pb-2 scroll-px-4 md:scroll-px-8">
+          {(categories.length ? categories : Array.from({ length: 6 }, (_, i) => ({ id: `sk${i}` }))).map((cat) => {
+            const count = products.filter(p => p.category === cat.id).length;
+            if (!cat.label) return <div key={cat.id} className="shrink-0 w-[42vw] max-w-[190px] sm:w-44 lg:w-auto aspect-[4/5] rounded-2xl bg-stone-200 animate-pulse" />;
+            return (
+              <div key={cat.id} className="shrink-0 w-[42vw] max-w-[190px] sm:w-44 lg:w-auto lg:max-w-none">
+                <button onClick={() => goToCategory(cat.id)} className="group relative block w-full aspect-[4/5] rounded-2xl overflow-hidden bg-stone-200 text-left">
+                  <img src={cat.image || FALLBACK_IMG} alt="" loading="lazy" className="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-110" />
+                  <span className="absolute inset-0 bg-[linear-gradient(180deg,transparent_45%,rgba(27,23,20,0.85)_100%)]" />
+                  {count > 0 && <span className="absolute top-2.5 left-2.5 text-[11px] font-bold bg-white/90 text-ink px-2 py-0.5 rounded-full tabular-nums">{count} {count === 1 ? 'opción' : 'opciones'}</span>}
+                  <span className="absolute bottom-3 left-3 right-3 flex items-end justify-between gap-2">
+                    <span className="font-display font-extrabold text-white text-lg leading-tight">{cat.label}</span>
+                    <span className="shrink-0 w-8 h-8 rounded-full bg-mostaza-400 text-ink grid place-items-center translate-y-1 opacity-0 group-hover:opacity-100 group-hover:translate-y-0 transition-all"><I.Arrow size={16} /></span>
+                  </span>
+                </button>
+              </div>
+            );
+          })}
+        </Reveal>
+      </section>
+
+      {/* ---------- MENÚ ---------- */}
+      <section ref={menuRef} className="mt-[clamp(2.5rem,7svh,4.5rem)] scroll-mt-0" aria-label="Menú">
+        {/* Barra fija: buscador + categorías */}
+        <div className="sticky top-0 z-30 bg-[#F7F5F2]/90 backdrop-blur-md border-b border-stone-200/80 pt-[env(safe-area-inset-top)]">
+          <div className="mx-auto max-w-6xl px-4 md:px-8 py-3 flex flex-col md:flex-row md:items-center gap-3">
+            <label className="relative md:w-72 shrink-0">
+              <span className="sr-only">Buscar en el menú</span>
+              <I.Search size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-stone-400 pointer-events-none" />
+              <input type="search" placeholder="Buscar: muzza, milanesa…" value={searchTerm} onChange={e => setSearchTerm(e.target.value)}
+                className="w-full h-11 pl-11 pr-10 rounded-full bg-white border border-stone-200 text-base md:text-sm focus:outline-none focus:border-ink focus:ring-4 focus:ring-mostaza-200" />
+              {searchTerm && <button onClick={() => setSearchTerm('')} className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 grid place-items-center rounded-full hover:bg-stone-100" aria-label="Borrar búsqueda"><I.X size={16} /></button>}
+            </label>
+            <nav ref={chipsRef} className="rail gap-2 -mx-4 px-4 md:mx-0 md:px-0 min-w-0" aria-label="Categorías">
+              {grouped.map(({ cat }) => (
+                <button key={cat.id} data-chip={cat.id} onClick={() => goToCategory(cat.id)}
+                  className={`shrink-0 h-9 px-4 rounded-full text-[13px] font-semibold whitespace-nowrap transition-colors ${activeCat === cat.id && !searchResults ? 'bg-ink text-white' : 'bg-white text-ink-soft border border-stone-200 hover:border-stone-400'}`}>
+                  {cat.label}
+                </button>
+              ))}
+            </nav>
+          </div>
+        </div>
+
+        <div className="mx-auto max-w-6xl px-4 md:px-8 pb-36 pt-6">
+          {isLoading ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 md:gap-4">
+              {[...Array(6)].map((_, i) => <div key={i} className="h-[132px] rounded-2xl bg-white border border-stone-200 animate-pulse" />)}
+            </div>
+          ) : searchResults ? (
+            <div>
+              <p className="text-sm text-ink-muted mb-4">{searchResults.length} {searchResults.length === 1 ? 'resultado' : 'resultados'} para “{searchTerm.trim()}”</p>
+              {searchResults.length ? (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 md:gap-4">
+                  {searchResults.map(p => (
+                    <ProductCard key={p.id} product={p} image={imageFor(p)} qty={qtyOf(p.id)} combos={combosOf(p.id)} onAdd={() => handleAdd(p)} onMinus={() => updateQuantity(p.id, -1)} />
+                  ))}
+                </div>
+              ) : (
+                <div className="text-center py-16">
+                  <p className="font-display font-extrabold text-2xl">No encontramos eso</p>
+                  <p className="text-ink-muted mt-2">Probá con otra palabra o escribinos por WhatsApp.</p>
+                  <button onClick={() => setSearchTerm('')} className="mt-5 h-11 px-6 rounded-full bg-ink text-white font-semibold text-sm">Ver todo el menú</button>
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="space-y-[clamp(2.5rem,6svh,4rem)]">
+              {grouped.map(({ cat, items }) => (
+                <section key={cat.id} data-cat={cat.id} ref={el => { sectionRefs.current[cat.id] = el; }} className="scroll-mt-[150px] md:scroll-mt-[90px]" aria-labelledby={`sec-${cat.id}`}>
+                  <Reveal className="flex items-baseline justify-between gap-4 mb-4">
+                    <h2 id={`sec-${cat.id}`} className="t-h2 font-display font-extrabold">{cat.label}</h2>
+                    <span className="text-[13px] text-ink-muted tabular-nums">{items.length} {items.length === 1 ? 'opción' : 'opciones'}</span>
+                  </Reveal>
+                  {cat.id === 'empanadas' && (
+                    <Reveal className="mb-4 flex items-center gap-3 rounded-2xl bg-mostaza-100 border border-mostaza-200 px-4 py-3 text-[13px] text-ink">
+                      <span className="font-display font-extrabold text-lg text-mostaza-700">%</span>
+                      <span><b>Media docena 10% off</b> y <b>docena 15% off</b>, se aplica solo.</span>
+                    </Reveal>
+                  )}
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 md:gap-4">
+                    {items.map((p, i) => (
+                      <Reveal key={p.id} delay={(i % 3) * 70} className="h-full">
+                        <ProductCard product={p} image={imageFor(p)} qty={qtyOf(p.id)} combos={combosOf(p.id)} onAdd={() => handleAdd(p)} onMinus={() => updateQuantity(p.id, -1)} />
+                      </Reveal>
+                    ))}
+                  </div>
+                </section>
+              ))}
+            </div>
+          )}
         </div>
       </section>
 
-      <section className="relative min-h-svh bg-stone-50 flex flex-col justify-center fluid-section-y px-4 md:px-8 overflow-hidden">
-        <div className="relative z-10 max-w-7xl mx-auto w-full h-full flex flex-col justify-center">
-          <Reveal as="h2" className="fluid-h2 font-serif text-stone-800 text-center mb-10 md:mb-14 tracking-tight">Especialidades de la <span className="text-rose-500 italic">casa</span></Reveal>
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-4 md:gap-6 md:max-h-[62svh] md:auto-rows-[minmax(12rem,1fr)] overflow-y-auto p-1 pb-4 scrollbar-thin">
-            {categories.map((cat, i) => (
-              <Reveal key={cat.id} variant="zoom" delay={(i % 6) * 70} className="h-44 sm:h-52 md:h-full">
-                <button onClick={() => handleCategorySelect(cat.id)} className="group relative w-full h-full rounded-[2rem] overflow-hidden bg-white shadow-sm border border-stone-100 transition-all duration-500 hover:shadow-2xl hover:shadow-rose-500/20 hover:-translate-y-1 focus:outline-none focus-visible:ring-4 focus-visible:ring-rose-200">
-                  <img src={cat.image || "https://via.placeholder.com/600"} alt={cat.label} loading="lazy" className="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-110 opacity-90" />
-                  <div className="absolute inset-0 bg-gradient-to-t from-stone-900/80 via-stone-900/20 to-transparent" />
-                  <div className="absolute bottom-0 left-0 right-0 p-4 md:p-5 text-center">
-                    <h3 className="text-base md:text-lg font-serif font-bold text-white tracking-wide group-hover:text-rose-200 transition-colors">{cat.label}</h3>
-                  </div>
-                </button>
+      {/* ---------- CÓMO PEDIR + PIE ---------- */}
+      <footer className="bg-ink text-white">
+        <div className="mx-auto max-w-6xl px-4 md:px-8 py-[clamp(3rem,9svh,6rem)]">
+          <Reveal as="h2" className="t-h2 font-display font-extrabold max-w-[18ch]">Pedir es fácil<span className="text-mostaza-400">.</span></Reveal>
+          <ol className="grid sm:grid-cols-3 gap-6 sm:gap-8 mt-8">
+            {[
+              ['Elegí', 'Sumá lo que quieras al pedido desde el menú.'],
+              ['Completá', 'Decinos si es delivery o retiro, y cómo pagás.'],
+              ['Enviá', 'Te abrimos WhatsApp con el pedido listo para mandar.'],
+            ].map(([t, d], i) => (
+              <Reveal as="li" key={t} delay={i * 90} className="border-t border-white/15 pt-5">
+                <span className="font-display font-extrabold text-mostaza-400 text-sm tabular-nums">Paso {i + 1}</span>
+                <p className="font-display font-extrabold text-2xl mt-1">{t}</p>
+                <p className="text-white/65 text-sm mt-2 leading-relaxed max-w-[32ch]">{d}</p>
               </Reveal>
             ))}
+          </ol>
+
+          <div className="mt-14 pt-10 border-t border-white/15 grid gap-8 md:grid-cols-[1.4fr_1fr] md:items-end">
+            <div>
+              <p className="font-display font-extrabold text-4xl md:text-5xl tracking-tight">AL PASO<span className="text-mostaza-400">.</span></p>
+              <p className="text-white/60 text-sm mt-3">Rotisería de barrio. Delivery y retiro en el local.</p>
+            </div>
+            <div className="flex flex-col sm:flex-row md:justify-end gap-3">
+              <a href={WHATSAPP_HELLO} target="_blank" rel="noopener noreferrer" className="h-12 px-5 rounded-full bg-wa hover:bg-wa-dark text-white font-semibold text-sm inline-flex items-center justify-center gap-2 transition-colors">
+                <I.Wa size={18} /> <span className="tabular-nums">{WHATSAPP_DISPLAY}</span>
+              </a>
+              <a href={`https://instagram.com/${INSTAGRAM}`} target="_blank" rel="noopener noreferrer" className="h-12 px-5 rounded-full border border-white/25 hover:bg-white hover:text-ink font-semibold text-sm inline-flex items-center justify-center gap-2 transition-colors">
+                <I.Insta size={18} /> @{INSTAGRAM}
+              </a>
+            </div>
           </div>
-          <Reveal className="text-center mt-10 md:mt-12">
-            <button onClick={() => handleCategorySelect('all')} className="inline-flex items-center gap-2 text-stone-500 hover:text-rose-500 transition-colors border-b border-transparent hover:border-rose-300 pb-1 font-medium">Explorar menú completo <Icons.ArrowRight /></button>
-          </Reveal>
-        </div>
-      </section>
-
-      <div ref={menuRef} className="bg-white pb-12 min-h-svh scroll-mt-0">
-        <nav className="sticky top-0 z-30 bg-white/80 backdrop-blur-xl shadow-sm py-4 px-4 md:px-8 border-b border-stone-100 mb-12">
-            <div className="max-w-7xl mx-auto flex flex-col md:flex-row gap-4 items-center justify-between">
-                <div className="flex gap-3 overflow-x-auto w-full md:w-auto pb-2 md:pb-0 scrollbar-thin">
-                    <button onClick={() => {setCategoryFilter('all'); setCurrentPage(1);}} className={`px-5 py-2.5 rounded-full text-sm font-medium whitespace-nowrap transition-colors flex-shrink-0 ${categoryFilter === 'all' ? 'bg-stone-800 text-white shadow-md' : 'bg-stone-50 text-stone-600 hover:bg-stone-100 border border-stone-200'}`}>Todo</button>
-                    {categories.map(cat => (
-                        <button key={cat.id} onClick={() => {setCategoryFilter(cat.id); setCurrentPage(1);}} className={`px-5 py-2.5 rounded-full text-sm font-medium whitespace-nowrap transition-all flex-shrink-0 ${categoryFilter === cat.id ? 'bg-rose-500 text-white shadow-md shadow-rose-500/30' : 'bg-stone-50 text-stone-600 hover:bg-stone-100 border border-stone-200'}`}>{cat.label}</button>
-                    ))}
-                </div>
-                <div className="flex gap-2 w-full md:w-auto">
-                    <div className="relative flex-grow">
-                        <input type="text" placeholder="Buscar delicias..." className="w-full pl-11 pr-4 py-2.5 bg-stone-50 border border-stone-200 rounded-full text-base md:text-sm focus:outline-none focus:ring-2 focus:ring-rose-200 focus:border-rose-400 transition-all" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
-                        <div className="absolute left-4 top-3 text-stone-400"><Icons.Search /></div>
-                    </div>
-                </div>
-            </div>
-        </nav>
-
-        <main className="max-w-7xl mx-auto px-4 flex-grow w-full">
-            {isLoading ? (
-                <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-8">
-                    {[1,2,3,4].map(i => <div key={i} className="h-72 bg-stone-100 animate-pulse rounded-[2rem]"></div>)}
-                </div>
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-8">
-              {currentItems.map((product, i) => (
-                  <Reveal key={product.id} delay={(i % 4) * 90} className="h-full">
-                  <div className="bg-white rounded-[2rem] overflow-hidden shadow-sm border border-stone-100 flex flex-col h-full hover:-translate-y-2 hover:shadow-xl hover:shadow-rose-100/50 transition-all duration-300 group">
-                  <div className="overflow-hidden relative aspect-[4/3] md:aspect-auto md:h-52 lg:h-56">
-                      <img src={product.image || categories.find(c => c.id === product.category)?.image || "https://via.placeholder.com/600"} alt={product.name} loading="lazy" className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105" />
-                      <div className="absolute top-4 right-4 bg-white/95 backdrop-blur-sm text-stone-800 text-sm font-bold px-3 py-1.5 rounded-full shadow-sm">${product.price.toLocaleString('es-AR')}</div>
-                  </div>
-                  <div className="p-6 flex flex-col flex-grow">
-                      <h3 className="text-xl font-serif font-bold text-stone-800 leading-tight mb-2">{product.name}</h3>
-                      <p className="text-stone-500 text-sm mb-6 flex-grow leading-relaxed line-clamp-3">{product.description}</p>
-                      <button onClick={() => {
-                          if (product.category === 'empanadas') {
-                              setEmpanadaModal(product);
-                          } else {
-                              addToCart(product);
-                          }
-                      }} className="w-full bg-rose-50 text-rose-600 font-bold py-3 rounded-xl hover:bg-rose-500 hover:text-white transition-colors text-sm active:scale-95 shadow-sm">Añadir al Pedido</button>
-                  </div>
-                  </div>
-                  </Reveal>
-              ))}
-              </div>
-            )}
-
-            {totalPages > 1 && (
-                <div className="flex justify-center items-center gap-6 mt-16 pb-12">
-                    <button onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))} disabled={currentPage === 1} className="p-3 rounded-full bg-white border border-stone-200 shadow-sm hover:bg-rose-50 hover:text-rose-500 hover:border-rose-200 transition-colors disabled:opacity-30"><Icons.ArrowLeft /></button>
-                    <span className="font-medium text-stone-500 text-sm">Página <span className="text-stone-800 font-bold">{currentPage}</span> / {totalPages}</span>
-                    <button onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))} disabled={currentPage === totalPages} className="p-3 rounded-full bg-white border border-stone-200 shadow-sm hover:bg-rose-50 hover:text-rose-500 hover:border-rose-200 transition-colors disabled:opacity-30"><Icons.ArrowRight /></button>
-                </div>
-            )}
-            
-            {!isLoading && currentItems.length === 0 && (
-                <div className="text-center py-20 text-stone-400">
-                    <div className="inline-flex justify-center items-center w-16 h-16 rounded-full bg-stone-50 mb-4 text-rose-300"><Icons.Heart /></div>
-                    <p className="text-lg font-medium">No encontramos productos aquí.</p>
-                    <button onClick={() => handleCategorySelect('all')} className="mt-4 text-rose-500 font-bold hover:text-rose-600 transition-colors border-b border-rose-200">Volver al inicio</button>
-                </div>
-            )}
-        </main>
-      </div>
-
-      {/* --- FOOTER ACTUALIZADO CON IMAGEN --- */}
-      <footer className="relative pt-24 pb-12 flex flex-col justify-between border-t border-stone-800 overflow-hidden">
-        {/* Imagen de fondo */}
-        <div 
-            className="absolute inset-0 bg-cover bg-center z-0" 
-            style={{ backgroundImage: `url(${FOOTER_IMAGE})` }} 
-        />
-        {/* Filtro oscuro para que se lea el texto */}
-        <div className="absolute inset-0 bg-stone-900/80 z-10" />
-
-        <Reveal className="relative z-20 max-w-4xl mx-auto px-6 text-center flex-grow flex flex-col justify-center mb-16">
-            <h2 className="fluid-h2 font-serif text-white mb-8 tracking-tight">
-                SÍGUENOS EN <span className="text-rose-400 italic">REDES SOCIALES</span>
-            </h2>
-            <div className="flex flex-col md:flex-row gap-4 justify-center items-center">
-                <a href={WHATSAPP_HELLO} target="_blank" rel="noopener noreferrer" className="flex items-center gap-3 px-8 py-3.5 bg-[#25D366] text-white border border-[#25D366] rounded-full font-bold text-sm hover:bg-[#20bd5a] transition-all transform hover:-translate-y-1 shadow-lg w-full md:w-auto justify-center">
-                    <Icons.Whatsapp /> {WHATSAPP_DISPLAY}
-                </a>
-                <a href="#" className="flex items-center gap-3 px-8 py-3.5 bg-white/10 backdrop-blur-md text-white border border-white/20 rounded-full font-medium text-sm hover:bg-rose-500 hover:border-rose-500 transition-all transform hover:-translate-y-1 shadow-lg w-full md:w-auto justify-center">
-                    <Icons.Instagram /> @rotiseriaalpaso
-                </a>
-            </div>
-        </Reveal>
-
-        <div className="relative z-20 w-full text-center mt-auto">
-            <p className="inline-flex items-center gap-2 text-stone-400 text-xs">
-                <Icons.Code /> Creado por <span className="text-rose-400 font-bold">Erick Dev</span>
-            </p>
+          <p className="mt-10 text-[12px] text-white/40 inline-flex items-center gap-1.5 pb-[calc(5rem+env(safe-area-inset-bottom))]">
+            <I.Code size={14} /> Creado por <span className="text-white/70 font-semibold">Erick Dev</span>
+          </p>
         </div>
       </footer>
 
-      {/* BOTÓN FLOTANTE DE WHATSAPP (siempre visible) */}
-      <a href={WHATSAPP_HELLO} target="_blank" rel="noopener noreferrer" aria-label={`Escribinos por WhatsApp al ${WHATSAPP_DISPLAY}`} className="fixed z-40 left-4 md:left-6 bottom-[max(1.5rem,env(safe-area-inset-bottom))] h-14 w-14 rounded-full bg-[#25D366] text-white shadow-2xl shadow-[#25D366]/40 flex items-center justify-center hover:scale-110 hover:bg-[#20bd5a] transition-all animate-slide-up">
-        <Icons.Whatsapp />
-      </a>
-
-      {cart.length > 0 && (
-        <div className="fixed bottom-[max(1.5rem,env(safe-area-inset-bottom))] right-4 md:right-6 z-40 animate-slide-up">
-          <button onClick={() => setIsCartOpen(true)} className="bg-stone-800 text-white h-16 w-16 md:w-auto md:px-6 md:h-14 rounded-full shadow-2xl shadow-stone-900/40 flex items-center justify-center gap-3 hover:scale-105 hover:bg-stone-900 transition-all group">
-            <div className="relative"><Icons.Cart /><span className="absolute -top-2 -right-2 bg-rose-500 text-white text-[10px] w-5 h-5 flex items-center justify-center rounded-full font-bold shadow-sm">{cart.reduce((acc, item) => acc + item.quantity, 0)}</span></div>
-            <span className="font-bold text-lg hidden md:block">${cartTotal.toLocaleString('es-AR')}</span>
-          </button>
+      {/* ---------- BARRA DEL PEDIDO (abajo) ---------- */}
+      <div className="fixed inset-x-0 bottom-0 z-40 pointer-events-none px-3 md:px-8 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+        <div className="mx-auto max-w-6xl flex items-end justify-end gap-3">
+          {cart.length > 0 && (
+            <button onClick={openCart} className="pointer-events-auto animate-slide-up flex-1 sm:flex-none sm:min-w-[360px] h-14 pl-2 pr-5 rounded-full bg-ink text-white shadow-[0_14px_40px_-10px_rgba(27,23,20,0.6)] flex items-center justify-between gap-4 hover:bg-ink-soft transition-colors">
+              <span className="flex items-center gap-3">
+                <span key={cartCount} className="pop w-10 h-10 rounded-full bg-mostaza-400 text-ink font-bold grid place-items-center tabular-nums">{cartCount}</span>
+                <span className="font-semibold text-[15px]">Ver mi pedido</span>
+              </span>
+              <span className="font-bold tabular-nums">{money(cartTotal)}</span>
+            </button>
+          )}
+          <a href={WHATSAPP_HELLO} target="_blank" rel="noopener noreferrer" aria-label={`WhatsApp ${WHATSAPP_DISPLAY}`}
+            className={`pointer-events-auto shrink-0 w-[52px] h-[52px] rounded-full bg-wa text-white grid place-items-center shadow-[0_10px_30px_-8px_rgba(37,211,102,0.6)] hover:scale-105 transition-transform ${cart.length ? 'hidden sm:grid' : ''}`}>
+            <I.Wa size={26} />
+          </a>
         </div>
-      )}
+      </div>
 
-      {isCartOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-900/60 backdrop-blur-sm" onClick={() => setIsCartOpen(false)}>
-          <div className="bg-white w-full max-w-md rounded-[2rem] shadow-2xl overflow-hidden flex flex-col max-h-[90dvh]" onClick={e => e.stopPropagation()}>
-            <div className="p-6 bg-stone-50 border-b border-stone-100 flex justify-between items-center">
-              <h2 className="text-xl font-serif font-bold text-stone-800">Tu Pedido</h2>
-              <button onClick={() => setIsCartOpen(false)} className="text-stone-400 hover:text-rose-500 transition-colors"><Icons.Close /></button>
-            </div>
-            <div className="p-6 overflow-y-auto flex-grow space-y-5 scrollbar-thin">
-              {cart.map(item => (
-                <div key={item.id} className="flex items-center justify-between border-b border-stone-50 pb-5 last:border-0">
-                  <div className="flex items-center gap-4">
-                    <img src={item.image || categories.find(c => c.id === item.category)?.image} className="w-16 h-16 rounded-2xl object-cover shadow-sm" alt={item.name} />
-                    <div><h4 className="font-bold text-stone-800 leading-tight">{item.name}</h4><p className="text-sm text-rose-500 font-bold mt-1">${(item.price * item.quantity).toLocaleString('es-AR')}</p></div>
-                  </div>
-                  <QuantityControl quantity={item.quantity} size="sm" onIncrease={() => updateQuantity(item.id, 1)} onDecrease={() => updateQuantity(item.id, -1)} />
-                </div>
-              ))}
-            </div>
-            {cart.length > 0 && (
-              <div className="p-6 bg-white border-t border-stone-100">
-                <div className="flex justify-between items-center mb-6"><span className="text-stone-500 font-medium">Total Estimado</span><span className="text-3xl font-serif font-bold text-stone-800">${cartTotal.toLocaleString('es-AR')}</span></div>
-                <button onClick={() => { setIsCartOpen(false); setIsCheckoutOpen(true); }} className="w-full bg-rose-500 text-white font-bold py-4 rounded-xl hover:bg-rose-600 transition-colors shadow-md shadow-rose-500/20">Continuar con el pago</button>
+      {/* ---------- CARRITO + CHECKOUT ---------- */}
+      <Sheet open={isCartOpen} onClose={closeCart} labelledBy="cart-title">
+        <div className="flex items-center gap-2 px-5 md:px-6 pt-2 md:pt-6 pb-4">
+          {step === 'details' && (
+            <button onClick={() => setCartStep('cart')} className="w-10 h-10 -ml-2 grid place-items-center rounded-full hover:bg-stone-200/70" aria-label="Volver al pedido"><I.Back /></button>
+          )}
+          <div className="flex-1 min-w-0">
+            <p className="text-[12px] font-semibold uppercase tracking-[0.14em] text-ink-muted">Paso {step === 'cart' ? 1 : 2} de 2</p>
+            <h2 id="cart-title" className="font-display font-extrabold text-2xl leading-tight">{step === 'cart' ? 'Tu pedido' : 'Datos de entrega'}</h2>
+          </div>
+          <button onClick={closeCart} className="w-10 h-10 grid place-items-center rounded-full bg-white border border-stone-200 hover:bg-stone-100" aria-label="Cerrar"><I.X size={18} /></button>
+        </div>
+
+        <div className="flex-1 overflow-y-auto overscroll-contain px-5 md:px-6 pb-6">
+          {step === 'cart' ? (
+            cart.length === 0 ? (
+              <div className="text-center py-14">
+                <div className="w-16 h-16 mx-auto rounded-full bg-white border border-stone-200 grid place-items-center text-ink-muted"><I.Bag size={26} /></div>
+                <p className="font-display font-extrabold text-xl mt-4">Tu pedido está vacío</p>
+                <p className="text-ink-muted text-sm mt-1">Sumá algo rico desde el menú.</p>
               </div>
+            ) : (
+              <ul className="bg-white rounded-2xl border border-stone-200 divide-y divide-stone-100">
+                {cart.map(item => (
+                  <li key={item.id} className="flex items-center gap-3 p-3">
+                    <img src={imageFor(item)} alt="" className="w-14 h-14 rounded-xl object-cover bg-stone-100 shrink-0" />
+                    <div className="flex-1 min-w-0">
+                      <p className="font-semibold text-sm leading-snug">{item.name}</p>
+                      <p className="text-sm text-ink-muted tabular-nums mt-0.5">{money(item.price * item.quantity)}</p>
+                    </div>
+                    <Stepper qty={item.quantity} size="sm" dark={false} onMinus={() => updateQuantity(item.id, -1)} onPlus={() => updateQuantity(item.id, 1)} />
+                  </li>
+                ))}
+              </ul>
+            )
+          ) : (
+            <div className="space-y-6">
+              {/* Tipo de entrega */}
+              <fieldset>
+                <legend className="field-label">¿Cómo lo querés?</legend>
+                <div className="grid grid-cols-2 p-1 bg-stone-200/70 rounded-2xl">
+                  {[['delivery', 'Delivery', I.Bike], ['pickup', 'Retiro', I.Store]].map(([v, l, Ico]) => (
+                    <button key={v} type="button" onClick={() => setCheckoutData(d => ({ ...d, type: v }))} aria-pressed={checkoutData.type === v}
+                      className={`h-12 rounded-xl text-sm font-semibold inline-flex items-center justify-center gap-2 transition-all ${checkoutData.type === v ? 'bg-white text-ink shadow-sm' : 'text-ink-muted hover:text-ink'}`}>
+                      <Ico size={18} /> {l}
+                    </button>
+                  ))}
+                </div>
+              </fieldset>
+
+              {/* Contacto */}
+              <div className="grid gap-4">
+                <div>
+                  <label htmlFor="co-name" className="field-label">Nombre y apellido</label>
+                  <input id="co-name" className={`field-input ${showErr('name') ? 'has-error' : ''}`} autoComplete="name" placeholder="Juan Pérez" value={checkoutData.name} onChange={setField('name')} />
+                  {showErr('name') && <p className="field-error">{errors.name}</p>}
+                </div>
+                <div>
+                  <label htmlFor="co-phone" className="field-label">Teléfono</label>
+                  <input id="co-phone" type="tel" inputMode="tel" autoComplete="tel" className={`field-input ${showErr('phone') ? 'has-error' : ''}`} placeholder="11 2345-6789" value={checkoutData.phone} onChange={setField('phone')} />
+                  {showErr('phone') ? <p className="field-error">{errors.phone}</p> : <p className="field-help">Por si tenemos que avisarte algo del pedido.</p>}
+                </div>
+              </div>
+
+              {/* Dirección */}
+              {checkoutData.type === 'delivery' ? (
+                <div className="grid gap-4 animate-fade-in">
+                  <div className="grid grid-cols-[minmax(0,1fr)_7rem] gap-3">
+                    <div className="min-w-0">
+                      <label htmlFor="co-address" className="field-label">Calle</label>
+                      <input id="co-address" className={`field-input ${showErr('address') ? 'has-error' : ''}`} autoComplete="address-line1" placeholder="Av. San Martín" value={checkoutData.address} onChange={setField('address')} />
+                    </div>
+                    <div className="min-w-0">
+                      <label htmlFor="co-number" className="field-label">Altura</label>
+                      <input id="co-number" inputMode="numeric" className={`field-input ${showErr('number') ? 'has-error' : ''}`} placeholder="1234" value={checkoutData.number} onChange={setField('number')} />
+                    </div>
+                  </div>
+                  {(showErr('address') || showErr('number')) && <p className="field-error -mt-2">{errors.address || errors.number}</p>}
+                  <div>
+                    <label htmlFor="co-cross" className="field-label">Entre calles <span className="font-normal text-ink-muted">(opcional)</span></label>
+                    <input id="co-cross" className="field-input" placeholder="Belgrano y Moreno" value={checkoutData.crossStreets} onChange={setField('crossStreets')} />
+                  </div>
+                </div>
+              ) : (
+                <div className="flex gap-3 items-start rounded-2xl bg-white border border-stone-200 p-4 text-sm animate-fade-in">
+                  <I.Store size={20} className="shrink-0 mt-0.5" />
+                  <p className="text-ink-soft">Te avisamos por WhatsApp cuando esté listo para retirar.</p>
+                </div>
+              )}
+
+              {/* Pago */}
+              <fieldset id="co-paymentMethod" tabIndex={-1} className="focus:outline-none">
+                <legend className="field-label">¿Cómo pagás?</legend>
+                <div className="grid grid-cols-2 gap-3">
+                  {[['efectivo', 'Efectivo', I.Cash], ['mercadopago', 'MercadoPago', I.Card]].map(([v, l, Ico]) => {
+                    const on = checkoutData.paymentMethod === v;
+                    return (
+                      <button key={v} type="button" onClick={() => setCheckoutData(d => ({ ...d, paymentMethod: v }))} aria-pressed={on}
+                        className={`relative h-[72px] rounded-2xl border-2 text-left px-4 flex flex-col justify-center gap-1 transition-all ${on ? 'border-ink bg-white' : `bg-white ${showErr('paymentMethod') ? 'border-brand-300' : 'border-stone-200'} hover:border-stone-400`}`}>
+                        <Ico size={20} />
+                        <span className="text-sm font-semibold">{l}</span>
+                        {on && <span className="absolute top-2.5 right-2.5 w-5 h-5 rounded-full bg-ink text-white grid place-items-center"><I.Check size={12} /></span>}
+                      </button>
+                    );
+                  })}
+                </div>
+                {showErr('paymentMethod') && <p className="field-error">{errors.paymentMethod}</p>}
+                {checkoutData.paymentMethod === 'efectivo' && checkoutData.type === 'delivery' && (
+                  <div className="mt-4 animate-fade-in">
+                    <label htmlFor="co-cash" className="field-label">¿Con cuánto pagás? <span className="font-normal text-ink-muted">(para llevarte el vuelto)</span></label>
+                    <div className="relative">
+                      <span className="absolute left-4 top-1/2 -translate-y-1/2 text-ink-muted font-semibold">$</span>
+                      <input id="co-cash" type="number" inputMode="numeric" className="field-input pl-8" placeholder="10000" value={checkoutData.cashAmount} onChange={setField('cashAmount')} />
+                    </div>
+                  </div>
+                )}
+              </fieldset>
+
+              {/* Resumen */}
+              <div className="rounded-2xl bg-white border border-stone-200 p-4 text-sm">
+                <p className="font-semibold mb-2">Resumen</p>
+                <ul className="space-y-1 text-ink-muted">
+                  {cart.map(i => <li key={i.id} className="flex justify-between gap-3"><span className="min-w-0 truncate">{i.quantity}× {i.name}</span><span className="tabular-nums shrink-0">{money(i.price * i.quantity)}</span></li>)}
+                </ul>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {cart.length > 0 && (
+          <div className="border-t border-stone-200 bg-white px-5 md:px-6 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+            <div className="flex items-baseline justify-between mb-3">
+              <span className="text-sm text-ink-muted">Total</span>
+              <span className="font-display font-extrabold text-2xl tabular-nums">{money(cartTotal)}</span>
+            </div>
+            {step === 'cart' ? (
+              <button onClick={() => { setTriedSubmit(false); setCartStep('details'); }} className="w-full h-14 rounded-full bg-ink hover:bg-ink-soft text-white font-semibold text-[15px] inline-flex items-center justify-center gap-2 transition-colors">
+                Continuar <I.Arrow size={18} />
+              </button>
+            ) : (
+              <>
+                <button onClick={handleCheckout} className="w-full h-14 rounded-full bg-wa hover:bg-wa-dark text-white font-bold text-[15px] inline-flex items-center justify-center gap-2 transition-colors">
+                  <I.Wa size={20} /> Enviar pedido por WhatsApp
+                </button>
+                <p className="text-center text-[12px] text-ink-muted mt-2">Se abre WhatsApp con tu pedido listo. Solo tenés que tocar enviar.</p>
+              </>
             )}
           </div>
-        </div>
-      )}
+        )}
+      </Sheet>
 
-      {isCheckoutOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-900/60 backdrop-blur-sm" onClick={() => setIsCheckoutOpen(false)}>
-          <div className="bg-white w-full max-w-lg rounded-[2rem] shadow-2xl overflow-hidden flex flex-col max-h-[90dvh]" onClick={e => e.stopPropagation()}>
-            <div className="p-6 border-b border-stone-100 flex justify-between items-center bg-stone-50">
-              <h2 className="text-xl font-serif font-bold text-stone-800">Finalizar Pedido</h2>
-              <button onClick={() => setIsCheckoutOpen(false)} className="text-stone-400 hover:text-stone-800"><Icons.Close /></button>
-            </div>
-            <div className="p-6 overflow-y-auto space-y-8 scrollbar-thin">
-                <section>
-                    <h3 className="text-xs font-bold text-stone-400 uppercase tracking-widest mb-4">1. Tipo de Entrega</h3>
-                    <div className="grid grid-cols-2 gap-4">
-                        <button onClick={() => setCheckoutData({...checkoutData, type: 'delivery'})} className={`p-4 rounded-2xl border-2 flex flex-col items-center gap-2 transition-all ${checkoutData.type === 'delivery' ? 'border-rose-400 bg-rose-50 text-rose-600' : 'border-stone-100 text-stone-500 hover:border-stone-200'}`}><Icons.Bike /><span className="font-bold text-sm">Delivery</span></button>
-                        <button onClick={() => setCheckoutData({...checkoutData, type: 'pickup'})} className={`p-4 rounded-2xl border-2 flex flex-col items-center gap-2 transition-all ${checkoutData.type === 'pickup' ? 'border-rose-400 bg-rose-50 text-rose-600' : 'border-stone-100 text-stone-500 hover:border-stone-200'}`}><Icons.Store /><span className="font-bold text-sm">Retiro</span></button>
-                    </div>
-                </section>
-                <section className="space-y-4">
-                    <h3 className="text-xs font-bold text-stone-400 uppercase tracking-widest mb-2">2. {checkoutData.type === 'delivery' ? 'Datos de Envío' : 'Datos de Contacto'}</h3>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <div>
-                            <label htmlFor="co-name" className="field-label">Nombre y apellido</label>
-                            <input id="co-name" type="text" autoComplete="name" placeholder="Ej. Juan Pérez" className="field-input" value={checkoutData.name} onChange={e => setCheckoutData({...checkoutData, name: e.target.value})} />
-                        </div>
-                        <div>
-                            <label htmlFor="co-phone" className="field-label">Teléfono</label>
-                            <input id="co-phone" type="tel" inputMode="tel" autoComplete="tel" placeholder="Ej. 11 2345-6789" className={`field-input ${checkoutData.phone && !isPhoneValid ? 'border-red-300 focus:border-red-300 focus:ring-red-100' : ''}`} value={checkoutData.phone} onChange={e => setCheckoutData({...checkoutData, phone: e.target.value})} aria-describedby="co-phone-help" />
-                            <p id="co-phone-help" className={`text-[11px] mt-1 ml-1 ${checkoutData.phone && !isPhoneValid ? 'text-red-500' : 'text-stone-400'}`}>
-                                {checkoutData.phone && !isPhoneValid ? 'Revisá el número (mínimo 8 dígitos).' : 'Por si tenemos que avisarte algo del pedido.'}
-                            </p>
-                        </div>
-                    </div>
-                    {checkoutData.type === 'delivery' && (
-                        <div className="space-y-4 animate-fade-in">
-                            <div className="grid grid-cols-3 gap-4">
-                                <div className="col-span-2">
-                                    <label htmlFor="co-street" className="field-label">Calle</label>
-                                    <input id="co-street" type="text" autoComplete="address-line1" placeholder="Ej. Av. San Martín" className="field-input" value={checkoutData.address} onChange={e => setCheckoutData({...checkoutData, address: e.target.value})} />
-                                </div>
-                                <div className="col-span-1">
-                                    <label htmlFor="co-number" className="field-label">Altura</label>
-                                    <input id="co-number" type="text" inputMode="numeric" placeholder="1234" className="field-input" value={checkoutData.number} onChange={e => setCheckoutData({...checkoutData, number: e.target.value})} />
-                                </div>
-                            </div>
-                            <div>
-                                <label htmlFor="co-cross" className="field-label">Entre calles <span className="normal-case font-medium text-stone-400 tracking-normal">(opcional)</span></label>
-                                <input id="co-cross" type="text" placeholder="Ej. Belgrano y Moreno" className="field-input" value={checkoutData.crossStreets} onChange={e => setCheckoutData({...checkoutData, crossStreets: e.target.value})} />
-                            </div>
-                        </div>
-                    )}
-                </section>
-                <section>
-                    <h3 className="text-xs font-bold text-stone-400 uppercase tracking-widest mb-4">3. Forma de Pago</h3>
-                    <div className="space-y-3">
-                        <label className={`flex items-center gap-3 p-4 border rounded-2xl cursor-pointer transition-all ${checkoutData.paymentMethod === 'mercadopago' ? 'border-rose-400 bg-rose-50' : 'border-stone-100 hover:border-stone-200'}`}>
-                            <input type="radio" name="payment" className="accent-rose-500 w-5 h-5" onChange={() => setCheckoutData({...checkoutData, paymentMethod: 'mercadopago'})} />
-                            <span className="font-medium text-stone-800 text-sm">MercadoPago</span>
-                        </label>
-                        <label className={`flex items-center gap-3 p-4 border rounded-2xl cursor-pointer transition-all ${checkoutData.paymentMethod === 'efectivo' ? 'border-rose-400 bg-rose-50' : 'border-stone-100 hover:border-stone-200'}`}>
-                            <input type="radio" name="payment" className="accent-rose-500 w-5 h-5" onChange={() => setCheckoutData({...checkoutData, paymentMethod: 'efectivo'})} />
-                            <span className="font-medium text-stone-800 text-sm">Efectivo</span>
-                        </label>
-                        {checkoutData.paymentMethod === 'efectivo' && checkoutData.type === 'delivery' && (
-                            <div className="animate-fade-in pl-10 mt-2">
-                                <label htmlFor="co-cash" className="field-label">¿Con cuánto abonás? <span className="normal-case font-medium text-stone-400 tracking-normal">(para llevarte cambio)</span></label>
-                                <div className="relative">
-                                    <span className="absolute left-4 top-1/2 -translate-y-1/2 text-stone-400">$</span>
-                                    <input id="co-cash" type="number" inputMode="numeric" placeholder="Ej. 10000" className="field-input pl-8 bg-white border-rose-200" value={checkoutData.cashAmount} onChange={e => setCheckoutData({...checkoutData, cashAmount: e.target.value})} />
-                                </div>
-                            </div>
-                        )}
-                    </div>
-                </section>
-            </div>
-            <div className="p-6 border-t border-stone-100 bg-white">
-                <button onClick={handleCheckout} disabled={!checkoutData.paymentMethod || !checkoutData.name || !isPhoneValid || (checkoutData.type === 'delivery' && (!checkoutData.address || !checkoutData.number))} className="w-full bg-[#25D366] text-white font-bold py-4 rounded-xl hover:bg-[#20bd5a] transition-colors shadow-lg shadow-[#25D366]/20 flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed">
-                    <Icons.Whatsapp /> ENVIAR PEDIDO POR WHATSAPP
-                </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* MODAL EMPANADAS (COMBOS POR CANTIDAD) */}
-      {empanadaModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-900/60 backdrop-blur-sm animate-fade-in" onClick={() => setEmpanadaModal(null)}>
-          <div className="bg-white w-full max-w-sm rounded-[2rem] shadow-2xl overflow-hidden flex flex-col animate-slide-up" onClick={e => e.stopPropagation()}>
-            <div className="p-6 border-b border-stone-100 flex justify-between items-center bg-stone-50">
-              <div>
-                 <h2 className="text-xl font-serif font-bold text-stone-800">{empanadaModal.name}</h2>
-                 <p className="text-xs text-stone-500 mt-1">Precio base: ${empanadaModal.price.toLocaleString('es-AR')}</p>
+      {/* ---------- COMBOS DE EMPANADAS ---------- */}
+      <Sheet open={!!empanadaModal} onClose={closeEmpanada} side={false} labelledBy="emp-title">
+        {empanadaModal && (
+          <>
+            <div className="flex items-start gap-3 px-5 md:px-6 pt-2 md:pt-6 pb-4">
+              <img src={imageFor(empanadaModal)} alt="" className="w-16 h-16 rounded-xl object-cover bg-stone-100 shrink-0" />
+              <div className="flex-1 min-w-0">
+                <h2 id="emp-title" className="font-display font-extrabold text-xl leading-tight">{empanadaModal.name}</h2>
+                <p className="text-sm text-ink-muted mt-0.5 tabular-nums">{money(empanadaModal.price)} c/u</p>
               </div>
-              <button onClick={() => setEmpanadaModal(null)} className="text-stone-400 hover:text-stone-800"><Icons.Close /></button>
+              <button onClick={closeEmpanada} className="w-10 h-10 grid place-items-center rounded-full bg-white border border-stone-200 hover:bg-stone-100" aria-label="Cerrar"><I.X size={18} /></button>
             </div>
-            <div className="p-6 space-y-4">
-              <p className="text-stone-600 text-center font-medium">¿Cuántas unidades deseas llevar?</p>
-              <div className="grid grid-cols-2 gap-3">
-                 {/* 1 Unidad */}
-                 <button onClick={() => { 
-                     addToCart({...empanadaModal, id: empanadaModal.id + '_1', name: empanadaModal.name + ' (1 unid.)', price: empanadaModal.price}, 1); 
-                     setEmpanadaModal(null); 
-                 }} className="py-3 px-4 rounded-xl border-2 border-stone-100 hover:border-rose-400 hover:bg-rose-50 transition-all active:scale-95 flex flex-col items-center justify-center">
-                     <span className="font-bold text-stone-800">1 unidad</span>
-                     <span className="text-sm text-rose-500 font-bold mt-0.5">${empanadaModal.price.toLocaleString('es-AR')}</span>
-                 </button>
-                 
-                 {/* 3 Unidades (Sin descuento) */}
-                 <button onClick={() => { 
-                     const precio3 = empanadaModal.price * 3;
-                     addToCart({...empanadaModal, id: empanadaModal.id + '_3', name: empanadaModal.name + ' (3 unid.)', price: precio3}, 1); 
-                     setEmpanadaModal(null); 
-                 }} className="py-3 px-4 rounded-xl border-2 border-stone-100 hover:border-rose-400 hover:bg-rose-50 transition-all active:scale-95 flex flex-col items-center justify-center">
-                     <span className="font-bold text-stone-800">3 unidades</span>
-                     <span className="text-sm text-rose-500 font-bold mt-0.5">${(empanadaModal.price * 3).toLocaleString('es-AR')}</span>
-                 </button>
-                 
-                 {/* Media Docena (10% descuento) */}
-                 <button onClick={() => { 
-                     const precio6 = Math.round((empanadaModal.price * 6) * 0.90);
-                     addToCart({...empanadaModal, id: empanadaModal.id + '_6', name: empanadaModal.name + ' (Media Doc.)', price: precio6}, 1); 
-                     setEmpanadaModal(null); 
-                 }} className="py-3 px-4 rounded-xl border-2 border-stone-100 hover:border-rose-400 hover:bg-rose-50 transition-all active:scale-95 flex flex-col items-center justify-center">
-                     <span className="font-bold text-stone-800">Media Doc. (6)</span>
-                     <span className="text-sm text-rose-500 font-bold mt-0.5">${Math.round((empanadaModal.price * 6) * 0.90).toLocaleString('es-AR')}</span>
-                 </button>
-                 
-                 {/* 1 Docena (15% descuento) */}
-                 <button onClick={() => { 
-                     const precio12 = Math.round((empanadaModal.price * 12) * 0.85);
-                     addToCart({...empanadaModal, id: empanadaModal.id + '_12', name: empanadaModal.name + ' (1 Docena)', price: precio12}, 1); 
-                     setEmpanadaModal(null); 
-                 }} className="py-3 px-4 rounded-xl border-2 border-stone-100 hover:border-rose-400 hover:bg-rose-50 transition-all active:scale-95 flex flex-col items-center justify-center">
-                     <span className="font-bold text-stone-800">1 Docena (12)</span>
-                     <span className="text-sm text-rose-500 font-bold mt-0.5">${Math.round((empanadaModal.price * 12) * 0.85).toLocaleString('es-AR')}</span>
-                 </button>
-              </div>
-              <p className="text-[10px] text-stone-400 text-center leading-tight pt-2">*Los combos de Media Docena y 1 Docena aplican un porcentaje de descuento automático sobre el precio unitario.</p>
+            <div className="px-5 md:px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] space-y-2.5 overflow-y-auto">
+              <p className="text-sm font-semibold">¿Cuántas querés?</p>
+              {EMPANADA_OPTIONS.map(opt => {
+                const full = empanadaModal.price * opt.qty;
+                const price = opt.discount ? Math.round(full * (1 - opt.discount)) : full;
+                return (
+                  <button key={opt.key} onClick={() => {
+                    addToCart({ ...empanadaModal, id: `${empanadaModal.id}_${opt.key}`, name: empanadaModal.name + opt.suffix, price }, 1);
+                    setEmpanadaModal(null);
+                  }} className="w-full h-16 px-4 rounded-2xl bg-white border border-stone-200 hover:border-ink flex items-center justify-between gap-3 text-left transition-colors active:scale-[0.99]">
+                    <span className="flex items-center gap-3">
+                      <span className="font-semibold">{opt.label}</span>
+                      {opt.discount > 0 && <span className="text-[11px] font-bold text-mostaza-700 bg-mostaza-100 px-2 py-0.5 rounded-full">{Math.round(opt.discount * 100)}% off</span>}
+                    </span>
+                    <span className="flex items-center gap-2">
+                      {opt.discount > 0 && <span className="text-xs text-ink-muted line-through tabular-nums">{money(full)}</span>}
+                      <span className="font-bold tabular-nums">{money(price)}</span>
+                    </span>
+                  </button>
+                );
+              })}
             </div>
-          </div>
-        </div>
-      )}
-
+          </>
+        )}
+      </Sheet>
     </div>
   );
 }

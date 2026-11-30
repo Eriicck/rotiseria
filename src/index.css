@@ -8,65 +8,79 @@
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
     scroll-behavior: smooth;
+    /* Nada puede generar scroll horizontal en la página */
+    overflow-x: hidden;
+  }
+  @supports (overflow: clip) {
+    html, body { overflow-x: clip; }
   }
   body {
-    @apply bg-stone-50 text-stone-800 antialiased;
+    @apply bg-[#F7F5F2] text-ink font-sans antialiased;
   }
+  h1, h2, h3 { text-wrap: balance; }
+  :focus-visible { outline: 3px solid theme('colors.mostaza.400'); outline-offset: 2px; }
 }
 
-/* ---------- ESCALA FLUIDA ----------
-   Tamaños que crecen/achican con la pantalla (y con la altura),
-   así el diseño no se ve gigante en notebooks ni chico en monitores. */
 @layer components {
-  .fluid-hero-title {
-    font-size: clamp(2.75rem, 6vw + 1.5svh, 6.5rem);
-    line-height: 0.95;
-  }
-  .fluid-hero-sub {
-    font-size: clamp(0.95rem, 0.6vw + 0.8rem, 1.5rem);
-  }
-  .fluid-h2 {
-    font-size: clamp(1.9rem, 2.4vw + 1rem, 3.25rem);
-    line-height: 1.1;
-  }
-  .fluid-section-y {
-    padding-top: clamp(3rem, 8svh, 6rem);
-    padding-bottom: clamp(3rem, 8svh, 6rem);
-  }
+  /* Escala fluida: se adapta al ancho y alto de la pantalla */
+  .t-hero   { font-size: clamp(3.6rem, 8vw + 1.5svh, 7.5rem); line-height: 0.9; letter-spacing: -0.03em; }
+  .t-h2     { font-size: clamp(1.6rem, 1.6vw + 1rem, 2.5rem); line-height: 1.05; letter-spacing: -0.02em; }
+  .t-lead   { font-size: clamp(1rem, 0.4vw + 0.9rem, 1.25rem); }
 
-  /* Etiqueta de campo de formulario */
-  .field-label {
-    @apply block text-xs font-bold text-stone-600 uppercase tracking-wider mb-1.5 ml-1;
+  /* Carrusel horizontal sin barra visible (se desliza con el dedo) */
+  .rail {
+    display: flex;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
   }
+  .rail::-webkit-scrollbar { display: none; }
+  .rail > * { scroll-snap-align: start; }
+
+  /* Campos de formulario */
+  .field-label { @apply block text-[13px] font-semibold text-ink mb-1.5; }
   .field-input {
-    /* text-base en celular: evita que iPhone haga zoom al tocar el campo */
-    @apply w-full p-3.5 bg-stone-50 border border-stone-200 rounded-xl text-base md:text-sm text-stone-800
-      placeholder:text-stone-400 focus:outline-none focus:border-rose-300 focus:ring-2 focus:ring-rose-100 transition-all;
+    /* text-base en celular: evita el zoom automático del iPhone */
+    @apply w-full h-12 px-4 bg-white border border-stone-300 rounded-xl text-base md:text-[15px] text-ink
+      placeholder:text-stone-400 transition-colors
+      focus:outline-none focus:border-ink focus:ring-4 focus:ring-mostaza-200;
   }
+  .field-input.has-error { @apply border-brand-500 focus:ring-brand-100; }
+  .field-error { @apply text-[12px] text-brand-600 mt-1.5 font-medium; }
+  .field-help  { @apply text-[12px] text-stone-500 mt-1.5; }
+
+  /* Compatibilidad con clases anteriores (login) */
+  .fluid-h2 { @apply t-h2; }
+}
+
+/* ---------- HOJA DESLIZABLE (carrito / checkout / combos) ---------- */
+@keyframes sheet-up    { from { transform: translateY(100%); } to { transform: none; } }
+@keyframes sheet-right { from { transform: translateX(100%); } to { transform: none; } }
+@keyframes backdrop-in { from { opacity: 0; } to { opacity: 1; } }
+.sheet-backdrop { animation: backdrop-in 0.25s ease-out both; }
+.sheet-panel    { animation: sheet-up 0.38s cubic-bezier(0.22, 1, 0.36, 1) both; }
+@media (min-width: 768px) {
+  .sheet-panel.sheet-side { animation-name: sheet-right; }
 }
 
 /* ---------- ENTRADAS AL HACER SCROLL ---------- */
 .reveal {
   opacity: 0;
-  transform: translate3d(0, 28px, 0);
+  transform: translate3d(0, 24px, 0);
   transition:
-    opacity 0.7s cubic-bezier(0.22, 1, 0.36, 1),
-    transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+    opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
   transition-delay: var(--reveal-delay, 0ms);
-  will-change: opacity, transform;
 }
-.reveal.reveal-left  { transform: translate3d(-28px, 0, 0); }
-.reveal.reveal-right { transform: translate3d(28px, 0, 0); }
-.reveal.reveal-zoom  { transform: scale(0.96); }
-.reveal.is-visible {
-  opacity: 1;
-  transform: none;
-  will-change: auto;
-}
+.reveal.reveal-left  { transform: translate3d(-24px, 0, 0); }
+.reveal.reveal-right { transform: translate3d(24px, 0, 0); }
+.reveal.reveal-zoom  { transform: scale(0.95); }
+.reveal.is-visible { opacity: 1; transform: none; }
 
-/* Entrada al cargar (hero, login, admin) */
 @keyframes rise-in {
-  from { opacity: 0; transform: translate3d(0, 24px, 0); }
+  from { opacity: 0; transform: translate3d(0, 22px, 0); }
   to   { opacity: 1; transform: none; }
 }
 .rise-in {
@@ -74,24 +88,24 @@
   animation-delay: var(--rise-delay, 0ms);
 }
 
-/* Avisos (toasts) */
 @keyframes toast-in {
   from { opacity: 0; transform: translate3d(0, -12px, 0) scale(0.98); }
   to   { opacity: 1; transform: none; }
 }
 .toast-in { animation: toast-in 0.3s cubic-bezier(0.22, 1, 0.36, 1) both; }
 
-/* Respeta "reducir movimiento" del celular/PC */
+@keyframes pop { 0% { transform: scale(1); } 40% { transform: scale(1.18); } 100% { transform: scale(1); } }
+.pop { animation: pop 0.35s ease-out; }
+
+/* Cinta de anuncios */
+@keyframes marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+.animate-marquee { animation: marquee 28s linear infinite; }
+
+/* Respeta "reducir movimiento" */
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  .reveal,
-  .reveal.reveal-left,
-  .reveal.reveal-right,
-  .reveal.reveal-zoom {
-    opacity: 1;
-    transform: none;
-    transition: none;
+  .reveal, .reveal.reveal-left, .reveal.reveal-right, .reveal.reveal-zoom {
+    opacity: 1; transform: none; transition: none;
   }
-  .rise-in,
-  .toast-in { animation: none; }
+  .rise-in, .toast-in, .sheet-panel, .sheet-backdrop, .pop, .animate-marquee { animation: none; }
 }
