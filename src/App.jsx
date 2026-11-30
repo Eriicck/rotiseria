@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { initializeApp } from "firebase/app";
+import { Reveal } from './ui.jsx';
 import { getFirestore, collection, onSnapshot, doc } from 'firebase/firestore';
 
 const firebaseConfig = {
@@ -17,6 +17,8 @@ const appFirebase = initializeApp(firebaseConfig);
 const db = getFirestore(appFirebase);
 
 const WHATSAPP_NUMBER = "5491138768032"; // Número de WhatsApp para pedidos
+const WHATSAPP_DISPLAY = "11 3876-8032";   // Cómo se muestra en pantalla
+const WHATSAPP_HELLO = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent('¡Hola Rotisería Al Paso! Quiero hacer una consulta.')}`;
 const HEADER_IMAGES = [
   "https://images.unsplash.com/photo-1495147466023-ac5c588e2e94?q=80&w=2070&auto=format&fit=crop",
   "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?q=80&w=2070&auto=format&fit=crop",
@@ -54,7 +56,6 @@ const QuantityControl = ({ quantity, onIncrease, onDecrease, size = 'md' }) => {
 };
 
 export default function App() {
-  const navigate = useNavigate();
   const [cart, setCart] = useState([]);
   const [searchTerm, setSearchTerm] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
@@ -90,8 +91,10 @@ export default function App() {
   }, []);
 
   const [checkoutData, setCheckoutData] = useState({
-    type: 'delivery', paymentMethod: '', cashAmount: '', name: '', address: '', number: '', crossStreets: ''
+    type: 'delivery', paymentMethod: '', cashAmount: '', name: '', phone: '', address: '', number: '', crossStreets: ''
   });
+  const phoneDigits = checkoutData.phone.replace(/\D/g, '');
+  const isPhoneValid = phoneDigits.length >= 8;
 
   useEffect(() => {
     const checkMobile = () => setIsMobile(window.innerWidth < 768);
@@ -145,16 +148,16 @@ export default function App() {
   const totalPages = Math.ceil(filteredProducts.length / itemsPerPage);
 
   const handleCheckout = () => {
-    const { type, paymentMethod, cashAmount, name, address, number, crossStreets } = checkoutData;
+    const { type, paymentMethod, cashAmount, name, phone, address, number, crossStreets } = checkoutData;
     let message = `*HOLA ROTISERÍA AL PASO! ✨ QUIERO HACER UN PEDIDO*\n\n*MI PEDIDO:*\n`;
     cart.forEach(item => { message += `▪ ${item.quantity}x ${item.name} ($${item.price * item.quantity})\n`; });
     message += `\n*TOTAL: $${cartTotal.toLocaleString('es-AR')}*\n----------------------------\n`;
     
     if (type === 'delivery') {
-      message += `🛵 *DELIVERY*\n👤 *Nombre:* ${name}\n📍 *Dirección:* ${address} ${number}\n`;
+      message += `🛵 *DELIVERY*\n👤 *Nombre:* ${name}\n📞 *Teléfono:* ${phone}\n📍 *Dirección:* ${address} ${number}\n`;
       if (crossStreets) message += `🛣 *Entre calles:* ${crossStreets}\n`;
     } else {
-      message += `🏃 *RETIRO EN EL LOCAL*\n👤 *Nombre:* ${name}\n`;
+      message += `🏃 *RETIRO EN EL LOCAL*\n👤 *Nombre:* ${name}\n📞 *Teléfono:* ${phone}\n`;
     }
     
     message += `\n💳 *PAGO CON:* ${paymentMethod === 'mercadopago' ? 'MercadoPago' : 'Efectivo'}`;
@@ -166,7 +169,7 @@ export default function App() {
   };
 
   return (
-    <div className="font-sans text-stone-800 bg-stone-50 min-h-screen">
+    <div className="font-sans text-stone-800 bg-stone-50 min-h-dvh overflow-x-clip">
         <style>{`
             /* ESTILO DE SCROLLBAR FINO Y ELEGANTE (Modo Responsive para PC) */
             .scrollbar-thin::-webkit-scrollbar { width: 5px; height: 5px; }
@@ -181,7 +184,7 @@ export default function App() {
             .animate-marquee { animation: marquee 20s linear infinite; }
         `}</style>
         
-      <section className="relative h-screen overflow-hidden bg-stone-900 flex flex-col">
+      <section className="relative h-svh min-h-[30rem] overflow-hidden bg-stone-900 flex flex-col">
         <div className="absolute top-0 left-0 right-0 z-20 bg-stone-900/80 text-rose-100 py-2 text-xs md:text-sm font-light tracking-widest uppercase backdrop-blur-md border-b border-white/10 overflow-hidden whitespace-nowrap">
             <div className="animate-marquee flex gap-12">
                 {[...Array(5)].map((_, i) => <span key={i}>{marqueeText}</span>)}
@@ -191,37 +194,45 @@ export default function App() {
           <div key={index} className={`absolute inset-0 bg-cover bg-center transition-opacity duration-1000 ease-in-out ${index === currentHeaderIndex ? 'opacity-60' : 'opacity-0'}`} style={{ backgroundImage: `url(${img})` }} />
         ))}
         <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-4 z-10 bg-gradient-to-t from-stone-900/60 to-transparent">
-          <h1 className="text-6xl md:text-8xl font-serif font-bold text-white tracking-tight drop-shadow-2xl mb-4">
+          <h1 className="rise-in fluid-hero-title font-serif font-bold text-white tracking-tight drop-shadow-2xl mb-4">
             ROTISERÍA <br className="md:hidden" /><span className="text-rose-400 italic">Al Paso</span>
           </h1>
-          <p className="text-white/90 text-lg md:text-2xl font-light tracking-widest drop-shadow-md mb-10">SABORES HECHOS CON AMOR</p>
-          <div className="mt-4">
-             <button onClick={() => menuRef.current?.scrollIntoView({ behavior: 'smooth' })} className="bg-rose-500 hover:bg-rose-400 text-white font-bold py-4 px-10 rounded-full transition-all transform hover:scale-105 shadow-xl shadow-rose-500/30 uppercase text-sm tracking-wider">Ver Menú</button>
+          <p className="rise-in fluid-hero-sub text-white/90 font-light tracking-widest drop-shadow-md mb-8 md:mb-10" style={{ '--rise-delay': '150ms' }}>SABORES HECHOS CON AMOR</p>
+          <div className="rise-in flex flex-col sm:flex-row items-center gap-3 sm:gap-4 w-full sm:w-auto max-w-xs sm:max-w-none" style={{ '--rise-delay': '300ms' }}>
+             <button onClick={() => menuRef.current?.scrollIntoView({ behavior: 'smooth' })} className="w-full sm:w-auto bg-rose-500 hover:bg-rose-400 text-white font-bold py-4 px-10 rounded-full transition-all transform hover:scale-105 shadow-xl shadow-rose-500/30 uppercase text-sm tracking-wider">Ver Menú</button>
+             <a href={WHATSAPP_HELLO} target="_blank" rel="noopener noreferrer" className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-white/10 hover:bg-[#25D366] backdrop-blur-md border border-white/30 hover:border-[#25D366] text-white font-bold py-4 px-8 rounded-full transition-all transform hover:scale-105 text-sm tracking-wide">
+               <Icons.Whatsapp /> <span>Pedí al <span className="whitespace-nowrap">{WHATSAPP_DISPLAY}</span></span>
+             </a>
           </div>
+          <p className="rise-in mt-6 text-white/70 text-xs md:text-sm tracking-wide flex items-center gap-2" style={{ '--rise-delay': '450ms' }}>
+            <Icons.Bike /> Delivery o retiro en el local
+          </p>
         </div>
       </section>
 
-      <section className="relative min-h-screen bg-stone-50 flex flex-col justify-center py-20 px-4 md:px-8 overflow-hidden">
+      <section className="relative min-h-svh bg-stone-50 flex flex-col justify-center fluid-section-y px-4 md:px-8 overflow-hidden">
         <div className="relative z-10 max-w-7xl mx-auto w-full h-full flex flex-col justify-center">
-          <h2 className="text-4xl md:text-5xl font-serif text-stone-800 text-center mb-16 tracking-tight">Especialidades de la <span className="text-rose-500 italic">casa</span></h2>
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-6 h-full md:h-[60vh] overflow-y-auto pb-4 scrollbar-thin">
-            {categories.map((cat) => (
-              <button key={cat.id} onClick={() => handleCategorySelect(cat.id)} className="group relative h-48 md:h-full rounded-[2rem] overflow-hidden bg-white shadow-sm border border-stone-100 transition-all duration-500 hover:shadow-2xl hover:shadow-rose-500/20 hover:-translate-y-2 focus:outline-none flex-shrink-0">
-                <img src={cat.image || "https://via.placeholder.com/600"} alt={cat.label} className="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-110 opacity-90" />
-                <div className="absolute inset-0 bg-gradient-to-t from-stone-900/80 via-stone-900/20 to-transparent" />
-                <div className="absolute bottom-0 left-0 right-0 p-5 text-center">
-                  <h3 className="text-lg font-serif font-bold text-white tracking-wide group-hover:text-rose-200 transition-colors">{cat.label}</h3>
-                </div>
-              </button>
+          <Reveal as="h2" className="fluid-h2 font-serif text-stone-800 text-center mb-10 md:mb-14 tracking-tight">Especialidades de la <span className="text-rose-500 italic">casa</span></Reveal>
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-4 md:gap-6 md:max-h-[62svh] md:auto-rows-[minmax(12rem,1fr)] overflow-y-auto p-1 pb-4 scrollbar-thin">
+            {categories.map((cat, i) => (
+              <Reveal key={cat.id} variant="zoom" delay={(i % 6) * 70} className="h-44 sm:h-52 md:h-full">
+                <button onClick={() => handleCategorySelect(cat.id)} className="group relative w-full h-full rounded-[2rem] overflow-hidden bg-white shadow-sm border border-stone-100 transition-all duration-500 hover:shadow-2xl hover:shadow-rose-500/20 hover:-translate-y-1 focus:outline-none focus-visible:ring-4 focus-visible:ring-rose-200">
+                  <img src={cat.image || "https://via.placeholder.com/600"} alt={cat.label} loading="lazy" className="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-110 opacity-90" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-stone-900/80 via-stone-900/20 to-transparent" />
+                  <div className="absolute bottom-0 left-0 right-0 p-4 md:p-5 text-center">
+                    <h3 className="text-base md:text-lg font-serif font-bold text-white tracking-wide group-hover:text-rose-200 transition-colors">{cat.label}</h3>
+                  </div>
+                </button>
+              </Reveal>
             ))}
           </div>
-          <div className="text-center mt-12">
+          <Reveal className="text-center mt-10 md:mt-12">
             <button onClick={() => handleCategorySelect('all')} className="inline-flex items-center gap-2 text-stone-500 hover:text-rose-500 transition-colors border-b border-transparent hover:border-rose-300 pb-1 font-medium">Explorar menú completo <Icons.ArrowRight /></button>
-          </div>
+          </Reveal>
         </div>
       </section>
 
-      <div ref={menuRef} className="bg-white py-12 min-h-screen">
+      <div ref={menuRef} className="bg-white pb-12 min-h-svh scroll-mt-0">
         <nav className="sticky top-0 z-30 bg-white/80 backdrop-blur-xl shadow-sm py-4 px-4 md:px-8 border-b border-stone-100 mb-12">
             <div className="max-w-7xl mx-auto flex flex-col md:flex-row gap-4 items-center justify-between">
                 <div className="flex gap-3 overflow-x-auto w-full md:w-auto pb-2 md:pb-0 scrollbar-thin">
@@ -232,7 +243,7 @@ export default function App() {
                 </div>
                 <div className="flex gap-2 w-full md:w-auto">
                     <div className="relative flex-grow">
-                        <input type="text" placeholder="Buscar delicias..." className="w-full pl-11 pr-4 py-2.5 bg-stone-50 border border-stone-200 rounded-full text-sm focus:outline-none focus:ring-2 focus:ring-rose-200 focus:border-rose-400 transition-all" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
+                        <input type="text" placeholder="Buscar delicias..." className="w-full pl-11 pr-4 py-2.5 bg-stone-50 border border-stone-200 rounded-full text-base md:text-sm focus:outline-none focus:ring-2 focus:ring-rose-200 focus:border-rose-400 transition-all" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
                         <div className="absolute left-4 top-3 text-stone-400"><Icons.Search /></div>
                     </div>
                 </div>
@@ -246,10 +257,11 @@ export default function App() {
                 </div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-8">
-              {currentItems.map(product => (
-                  <div key={product.id} className="bg-white rounded-[2rem] overflow-hidden shadow-sm border border-stone-100 flex flex-col h-full hover:-translate-y-2 hover:shadow-xl hover:shadow-rose-100/50 transition-all duration-300 group">
-                  <div className={`overflow-hidden relative ${isMobile ? 'h-64 aspect-square' : 'h-56'}`}>
-                      <img src={product.image || categories.find(c => c.id === product.category)?.image || "https://via.placeholder.com/600"} alt={product.name} className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105" />
+              {currentItems.map((product, i) => (
+                  <Reveal key={product.id} delay={(i % 4) * 90} className="h-full">
+                  <div className="bg-white rounded-[2rem] overflow-hidden shadow-sm border border-stone-100 flex flex-col h-full hover:-translate-y-2 hover:shadow-xl hover:shadow-rose-100/50 transition-all duration-300 group">
+                  <div className="overflow-hidden relative aspect-[4/3] md:aspect-auto md:h-52 lg:h-56">
+                      <img src={product.image || categories.find(c => c.id === product.category)?.image || "https://via.placeholder.com/600"} alt={product.name} loading="lazy" className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105" />
                       <div className="absolute top-4 right-4 bg-white/95 backdrop-blur-sm text-stone-800 text-sm font-bold px-3 py-1.5 rounded-full shadow-sm">${product.price.toLocaleString('es-AR')}</div>
                   </div>
                   <div className="p-6 flex flex-col flex-grow">
@@ -264,6 +276,7 @@ export default function App() {
                       }} className="w-full bg-rose-50 text-rose-600 font-bold py-3 rounded-xl hover:bg-rose-500 hover:text-white transition-colors text-sm active:scale-95 shadow-sm">Añadir al Pedido</button>
                   </div>
                   </div>
+                  </Reveal>
               ))}
               </div>
             )}
@@ -296,26 +309,34 @@ export default function App() {
         {/* Filtro oscuro para que se lea el texto */}
         <div className="absolute inset-0 bg-stone-900/80 z-10" />
 
-        <div className="relative z-20 max-w-4xl mx-auto px-6 text-center flex-grow flex flex-col justify-center mb-16">
-            <h2 className="text-3xl md:text-5xl font-serif text-white mb-8 tracking-tight">
+        <Reveal className="relative z-20 max-w-4xl mx-auto px-6 text-center flex-grow flex flex-col justify-center mb-16">
+            <h2 className="fluid-h2 font-serif text-white mb-8 tracking-tight">
                 SÍGUENOS EN <span className="text-rose-400 italic">REDES SOCIALES</span>
             </h2>
             <div className="flex flex-col md:flex-row gap-4 justify-center items-center">
+                <a href={WHATSAPP_HELLO} target="_blank" rel="noopener noreferrer" className="flex items-center gap-3 px-8 py-3.5 bg-[#25D366] text-white border border-[#25D366] rounded-full font-bold text-sm hover:bg-[#20bd5a] transition-all transform hover:-translate-y-1 shadow-lg w-full md:w-auto justify-center">
+                    <Icons.Whatsapp /> {WHATSAPP_DISPLAY}
+                </a>
                 <a href="#" className="flex items-center gap-3 px-8 py-3.5 bg-white/10 backdrop-blur-md text-white border border-white/20 rounded-full font-medium text-sm hover:bg-rose-500 hover:border-rose-500 transition-all transform hover:-translate-y-1 shadow-lg w-full md:w-auto justify-center">
                     <Icons.Instagram /> @rotiseriaalpaso
                 </a>
             </div>
-        </div>
-        
+        </Reveal>
+
         <div className="relative z-20 w-full text-center mt-auto">
-            <button onClick={() => navigate('/login')} className="inline-flex items-center gap-2 text-stone-400 text-xs hover:text-white transition-colors cursor-default">
-                <Icons.Code /> Creado por <span className="text-rose-400 font-bold cursor-pointer">Erick Dev</span>
-            </button>
+            <p className="inline-flex items-center gap-2 text-stone-400 text-xs">
+                <Icons.Code /> Creado por <span className="text-rose-400 font-bold">Erick Dev</span>
+            </p>
         </div>
       </footer>
 
+      {/* BOTÓN FLOTANTE DE WHATSAPP (siempre visible) */}
+      <a href={WHATSAPP_HELLO} target="_blank" rel="noopener noreferrer" aria-label={`Escribinos por WhatsApp al ${WHATSAPP_DISPLAY}`} className="fixed z-40 left-4 md:left-6 bottom-[max(1.5rem,env(safe-area-inset-bottom))] h-14 w-14 rounded-full bg-[#25D366] text-white shadow-2xl shadow-[#25D366]/40 flex items-center justify-center hover:scale-110 hover:bg-[#20bd5a] transition-all animate-slide-up">
+        <Icons.Whatsapp />
+      </a>
+
       {cart.length > 0 && (
-        <div className="fixed bottom-6 right-6 z-40 animate-slide-up">
+        <div className="fixed bottom-[max(1.5rem,env(safe-area-inset-bottom))] right-4 md:right-6 z-40 animate-slide-up">
           <button onClick={() => setIsCartOpen(true)} className="bg-stone-800 text-white h-16 w-16 md:w-auto md:px-6 md:h-14 rounded-full shadow-2xl shadow-stone-900/40 flex items-center justify-center gap-3 hover:scale-105 hover:bg-stone-900 transition-all group">
             <div className="relative"><Icons.Cart /><span className="absolute -top-2 -right-2 bg-rose-500 text-white text-[10px] w-5 h-5 flex items-center justify-center rounded-full font-bold shadow-sm">{cart.reduce((acc, item) => acc + item.quantity, 0)}</span></div>
             <span className="font-bold text-lg hidden md:block">${cartTotal.toLocaleString('es-AR')}</span>
@@ -325,7 +346,7 @@ export default function App() {
 
       {isCartOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-900/60 backdrop-blur-sm" onClick={() => setIsCartOpen(false)}>
-          <div className="bg-white w-full max-w-md rounded-[2rem] shadow-2xl overflow-hidden flex flex-col max-h-[90vh]" onClick={e => e.stopPropagation()}>
+          <div className="bg-white w-full max-w-md rounded-[2rem] shadow-2xl overflow-hidden flex flex-col max-h-[90dvh]" onClick={e => e.stopPropagation()}>
             <div className="p-6 bg-stone-50 border-b border-stone-100 flex justify-between items-center">
               <h2 className="text-xl font-serif font-bold text-stone-800">Tu Pedido</h2>
               <button onClick={() => setIsCartOpen(false)} className="text-stone-400 hover:text-rose-500 transition-colors"><Icons.Close /></button>
@@ -353,7 +374,7 @@ export default function App() {
 
       {isCheckoutOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-900/60 backdrop-blur-sm" onClick={() => setIsCheckoutOpen(false)}>
-          <div className="bg-white w-full max-w-lg rounded-[2rem] shadow-2xl overflow-hidden flex flex-col max-h-[90vh]" onClick={e => e.stopPropagation()}>
+          <div className="bg-white w-full max-w-lg rounded-[2rem] shadow-2xl overflow-hidden flex flex-col max-h-[90dvh]" onClick={e => e.stopPropagation()}>
             <div className="p-6 border-b border-stone-100 flex justify-between items-center bg-stone-50">
               <h2 className="text-xl font-serif font-bold text-stone-800">Finalizar Pedido</h2>
               <button onClick={() => setIsCheckoutOpen(false)} className="text-stone-400 hover:text-stone-800"><Icons.Close /></button>
@@ -368,14 +389,35 @@ export default function App() {
                 </section>
                 <section className="space-y-4">
                     <h3 className="text-xs font-bold text-stone-400 uppercase tracking-widest mb-2">2. {checkoutData.type === 'delivery' ? 'Datos de Envío' : 'Datos de Contacto'}</h3>
-                    <input type="text" placeholder="Tu Nombre Completo" className="w-full p-4 bg-stone-50 border border-stone-200 rounded-xl focus:outline-none focus:border-rose-300 focus:ring-2 focus:ring-rose-100 transition-all text-sm" value={checkoutData.name} onChange={e => setCheckoutData({...checkoutData, name: e.target.value})} />
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label htmlFor="co-name" className="field-label">Nombre y apellido</label>
+                            <input id="co-name" type="text" autoComplete="name" placeholder="Ej. Juan Pérez" className="field-input" value={checkoutData.name} onChange={e => setCheckoutData({...checkoutData, name: e.target.value})} />
+                        </div>
+                        <div>
+                            <label htmlFor="co-phone" className="field-label">Teléfono</label>
+                            <input id="co-phone" type="tel" inputMode="tel" autoComplete="tel" placeholder="Ej. 11 2345-6789" className={`field-input ${checkoutData.phone && !isPhoneValid ? 'border-red-300 focus:border-red-300 focus:ring-red-100' : ''}`} value={checkoutData.phone} onChange={e => setCheckoutData({...checkoutData, phone: e.target.value})} aria-describedby="co-phone-help" />
+                            <p id="co-phone-help" className={`text-[11px] mt-1 ml-1 ${checkoutData.phone && !isPhoneValid ? 'text-red-500' : 'text-stone-400'}`}>
+                                {checkoutData.phone && !isPhoneValid ? 'Revisá el número (mínimo 8 dígitos).' : 'Por si tenemos que avisarte algo del pedido.'}
+                            </p>
+                        </div>
+                    </div>
                     {checkoutData.type === 'delivery' && (
                         <div className="space-y-4 animate-fade-in">
                             <div className="grid grid-cols-3 gap-4">
-                                <input type="text" placeholder="Calle" className="col-span-2 w-full p-4 bg-stone-50 border border-stone-200 rounded-xl focus:outline-none focus:border-rose-300 focus:ring-2 focus:ring-rose-100 transition-all text-sm" value={checkoutData.address} onChange={e => setCheckoutData({...checkoutData, address: e.target.value})} />
-                                <input type="text" placeholder="Altura" className="col-span-1 w-full p-4 bg-stone-50 border border-stone-200 rounded-xl focus:outline-none focus:border-rose-300 focus:ring-2 focus:ring-rose-100 transition-all text-sm" value={checkoutData.number} onChange={e => setCheckoutData({...checkoutData, number: e.target.value})} />
+                                <div className="col-span-2">
+                                    <label htmlFor="co-street" className="field-label">Calle</label>
+                                    <input id="co-street" type="text" autoComplete="address-line1" placeholder="Ej. Av. San Martín" className="field-input" value={checkoutData.address} onChange={e => setCheckoutData({...checkoutData, address: e.target.value})} />
+                                </div>
+                                <div className="col-span-1">
+                                    <label htmlFor="co-number" className="field-label">Altura</label>
+                                    <input id="co-number" type="text" inputMode="numeric" placeholder="1234" className="field-input" value={checkoutData.number} onChange={e => setCheckoutData({...checkoutData, number: e.target.value})} />
+                                </div>
                             </div>
-                            <input type="text" placeholder="Entre calles (Opcional)" className="w-full p-4 bg-stone-50 border border-stone-200 rounded-xl focus:outline-none focus:border-rose-300 focus:ring-2 focus:ring-rose-100 transition-all text-sm" value={checkoutData.crossStreets} onChange={e => setCheckoutData({...checkoutData, crossStreets: e.target.value})} />
+                            <div>
+                                <label htmlFor="co-cross" className="field-label">Entre calles <span className="normal-case font-medium text-stone-400 tracking-normal">(opcional)</span></label>
+                                <input id="co-cross" type="text" placeholder="Ej. Belgrano y Moreno" className="field-input" value={checkoutData.crossStreets} onChange={e => setCheckoutData({...checkoutData, crossStreets: e.target.value})} />
+                            </div>
                         </div>
                     )}
                 </section>
@@ -392,10 +434,10 @@ export default function App() {
                         </label>
                         {checkoutData.paymentMethod === 'efectivo' && checkoutData.type === 'delivery' && (
                             <div className="animate-fade-in pl-10 mt-2">
-                                <label className="text-xs text-stone-500 block mb-2 font-medium">¿Con cuánto abonas? (Para llevarte cambio)</label>
+                                <label htmlFor="co-cash" className="field-label">¿Con cuánto abonás? <span className="normal-case font-medium text-stone-400 tracking-normal">(para llevarte cambio)</span></label>
                                 <div className="relative">
-                                    <span className="absolute left-4 top-3.5 text-stone-400">$</span>
-                                    <input type="number" placeholder="Ej. 10000" className="w-full pl-8 p-3 bg-white border border-rose-200 rounded-xl focus:outline-none focus:border-rose-400 text-sm" value={checkoutData.cashAmount} onChange={e => setCheckoutData({...checkoutData, cashAmount: e.target.value})} />
+                                    <span className="absolute left-4 top-1/2 -translate-y-1/2 text-stone-400">$</span>
+                                    <input id="co-cash" type="number" inputMode="numeric" placeholder="Ej. 10000" className="field-input pl-8 bg-white border-rose-200" value={checkoutData.cashAmount} onChange={e => setCheckoutData({...checkoutData, cashAmount: e.target.value})} />
                                 </div>
                             </div>
                         )}
@@ -403,7 +445,7 @@ export default function App() {
                 </section>
             </div>
             <div className="p-6 border-t border-stone-100 bg-white">
-                <button onClick={handleCheckout} disabled={!checkoutData.paymentMethod || !checkoutData.name || (checkoutData.type === 'delivery' && (!checkoutData.address || !checkoutData.number))} className="w-full bg-[#25D366] text-white font-bold py-4 rounded-xl hover:bg-[#20bd5a] transition-colors shadow-lg shadow-[#25D366]/20 flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed">
+                <button onClick={handleCheckout} disabled={!checkoutData.paymentMethod || !checkoutData.name || !isPhoneValid || (checkoutData.type === 'delivery' && (!checkoutData.address || !checkoutData.number))} className="w-full bg-[#25D366] text-white font-bold py-4 rounded-xl hover:bg-[#20bd5a] transition-colors shadow-lg shadow-[#25D366]/20 flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed">
                     <Icons.Whatsapp /> ENVIAR PEDIDO POR WHATSAPP
                 </button>
             </div>

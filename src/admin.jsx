@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import { db, storage } from './firebase.js';
 import { collection, addDoc, updateDoc, deleteDoc, doc, onSnapshot, setDoc, writeBatch } from 'firebase/firestore';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
+import { useToast } from './ui.jsx';
+import { LOGIN_PATH } from './routes.js';
 
 // --- LISTA DE CARGA AUTOMÁTICA (SEED) ---
 const INITIAL_CATEGORIES = [
@@ -102,6 +104,7 @@ const Icons = {
 
 export default function Admin() {
   const navigate = useNavigate();
+  const { notify, confirm } = useToast();
   const [activeTab, setActiveTab] = useState('products');
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
@@ -151,8 +154,19 @@ export default function Admin() {
   };
 
   const handleDeleteProduct = async (id) => {
-    if (window.confirm('¿Eliminar este producto permanentemente?')) {
+    const product = products.find(p => p.id === id);
+    const ok = await confirm({
+      title: 'Eliminar producto',
+      message: `"${product?.name || 'Este producto'}" se borra para siempre y deja de verse en la web.`,
+      confirmLabel: 'Eliminar',
+      danger: true,
+    });
+    if (!ok) return;
+    try {
       await deleteDoc(doc(db, "products", id));
+      notify('Producto eliminado.', 'success');
+    } catch (error) {
+      notify('No se pudo eliminar: ' + error.message, 'error', 6000);
     }
   };
 
@@ -173,8 +187,9 @@ export default function Admin() {
             await addDoc(collection(db, "products"), productData);
         }
         setIsProductModalOpen(false);
+        notify(currentProduct.id ? 'Producto actualizado.' : 'Producto creado.', 'success');
     } catch (error) {
-        alert("Error al guardar: " + error.message);
+        notify("Error al guardar: " + error.message, 'error', 6000);
     } finally {
         setIsSaving(false);
     }
@@ -194,8 +209,20 @@ export default function Admin() {
   };
 
   const handleDeleteCategory = async (id) => {
-    if (window.confirm('¿Eliminar esta categoría? Los productos asociados quedarán huérfanos.')) {
+    const cat = categories.find(c => c.id === id);
+    const count = products.filter(p => p.category === id).length;
+    const ok = await confirm({
+      title: 'Eliminar categoría',
+      message: `Se borra "${cat?.label || id}".${count ? ` Tiene ${count} producto(s) que quedarán sin categoría.` : ''}`,
+      confirmLabel: 'Eliminar',
+      danger: true,
+    });
+    if (!ok) return;
+    try {
       await deleteDoc(doc(db, "categories", id));
+      notify('Categoría eliminada.', 'success');
+    } catch (error) {
+      notify('No se pudo eliminar: ' + error.message, 'error', 6000);
     }
   };
 
@@ -212,8 +239,9 @@ export default function Admin() {
         const categoryData = { ...currentCategory, image: imageUrl };
         await setDoc(doc(db, "categories", currentCategory.id), categoryData, { merge: true });
         setIsCategoryModalOpen(false);
+        notify('Categoría guardada.', 'success');
     } catch (error) {
-        alert("Error al guardar categoría: " + error.message);
+        notify("Error al guardar categoría: " + error.message, 'error', 6000);
     } finally {
         setIsSaving(false);
     }
@@ -221,7 +249,12 @@ export default function Admin() {
 
   // --- CARGA AUTOMÁTICA DEL MENÚ (SEED) ---
   const handleSeedData = async () => {
-    if(!window.confirm("¿Seguro deseas inyectar las 11 categorías y 49 productos de prueba?")) return;
+    const ok = await confirm({
+      title: 'Cargar menú de prueba',
+      message: 'Se agregan las 11 categorías y 49 productos de ejemplo.',
+      confirmLabel: 'Cargar',
+    });
+    if (!ok) return;
     
     setIsSeeding(true);
     try {
@@ -238,23 +271,28 @@ export default function Admin() {
       });
 
       await batch.commit();
-      alert("¡El menú ha sido cargado con éxito! Tienes 49 productos listos.");
+      notify("¡Menú cargado! Tenés 49 productos listos.", 'success');
     } catch (error) {
-      alert("Error en la carga: " + error.message);
+      notify("Error en la carga: " + error.message, 'error', 6000);
     } finally {
       setIsSeeding(false);
     }
   };
 
   const handleSaveBanner = async () => {
-    await setDoc(doc(db, "settings", "main_settings"), { marqueeText }, { merge: true });
-    alert("¡Cinta actualizada!");
+    try {
+      await setDoc(doc(db, "settings", "main_settings"), { marqueeText }, { merge: true });
+      notify("¡Cinta actualizada!", 'success');
+    } catch (error) {
+      notify("No se pudo guardar la cinta: " + error.message, 'error', 6000);
+    }
   };
 
   const handleLogout = async () => {
-    if (window.confirm("¿Deseas cerrar sesión?")) {
+    const ok = await confirm({ title: 'Cerrar sesión', message: '¿Querés salir del panel?', confirmLabel: 'Salir' });
+    if (ok) {
         localStorage.removeItem('roti_auth');
-        navigate('/login');
+        navigate(LOGIN_PATH, { replace: true });
     }
   };
 
@@ -287,7 +325,7 @@ export default function Admin() {
   );
 
   return (
-    <div className="flex h-screen bg-stone-50 font-sans text-stone-800 overflow-hidden relative">
+    <div className="flex h-dvh bg-stone-50 font-sans text-stone-800 overflow-hidden relative">
       <aside onClick={() => setIsSidebarExpanded(!isSidebarExpanded)} className={`fixed md:relative inset-y-0 left-0 z-30 bg-white border-r border-stone-200 flex flex-col p-3 shadow-sm transition-all duration-300 ease-in-out cursor-pointer group/sidebar ${isMobileSidebarOpen ? 'translate-x-0 w-64' : '-translate-x-full md:translate-x-0'} ${isSidebarExpanded ? 'md:w-64' : 'md:w-20'}`}>
         <div className="relative z-10 flex flex-col h-full">
             <div className="mb-8 px-2 mt-4 flex items-center justify-between md:justify-center">
@@ -326,17 +364,17 @@ export default function Admin() {
             </div>
         </header>
 
-        <div className="p-4 md:p-8 max-w-6xl mx-auto pb-24">
+        <div key={activeTab} className="rise-in p-4 md:p-8 max-w-6xl mx-auto pb-[max(6rem,env(safe-area-inset-bottom))]">
             {activeTab === 'products' && (
                 <div className="space-y-6">
                     <div className="flex flex-col md:flex-row justify-between gap-4">
                         <div className="flex flex-col md:flex-row gap-2 w-full md:w-auto">
                             <div className="relative w-full md:w-64">
-                                <input type="text" placeholder="Buscar..." className="w-full pl-10 pr-4 py-3 bg-white border border-stone-200 rounded-xl focus:ring-2 focus:ring-rose-200 focus:border-rose-400 focus:outline-none shadow-sm text-sm" value={searchTerm} onChange={(e) => { setSearchTerm(e.target.value); setCurrentPage(1); }}/>
+                                <input type="text" placeholder="Buscar..." className="w-full pl-10 pr-4 py-3 bg-white border border-stone-200 rounded-xl focus:ring-2 focus:ring-rose-200 focus:border-rose-400 focus:outline-none shadow-sm text-base md:text-sm" value={searchTerm} onChange={(e) => { setSearchTerm(e.target.value); setCurrentPage(1); }}/>
                                 <div className="absolute left-3 top-3.5 text-stone-400"><Icons.Search /></div>
                             </div>
                             <select 
-                                className="w-full md:w-auto p-3 bg-white border border-stone-200 rounded-xl focus:ring-2 focus:ring-rose-200 focus:border-rose-400 focus:outline-none shadow-sm text-sm text-stone-600 font-medium"
+                                className="w-full md:w-auto p-3 bg-white border border-stone-200 rounded-xl focus:ring-2 focus:ring-rose-200 focus:border-rose-400 focus:outline-none shadow-sm text-base md:text-sm text-stone-600 font-medium"
                                 value={adminCategoryFilter}
                                 onChange={(e) => { setAdminCategoryFilter(e.target.value); setCurrentPage(1); }}
                             >
@@ -397,7 +435,7 @@ export default function Admin() {
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                         {categories.map(cat => (
                             <div key={cat.id} className="bg-white rounded-2xl p-4 shadow-sm border border-stone-200 flex flex-col gap-4 relative group">
-                                <div className="absolute top-6 right-6 z-10 flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                                <div className="absolute top-6 right-6 z-10 flex gap-2 md:opacity-0 md:group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
                                     <button onClick={() => handleEditCategory(cat)} className="p-2 bg-white/90 backdrop-blur text-stone-700 hover:text-rose-500 rounded-lg shadow-sm"><Icons.Edit /></button>
                                     <button onClick={() => handleDeleteCategory(cat.id)} className="p-2 bg-white/90 backdrop-blur text-red-500 hover:text-red-700 rounded-lg shadow-sm"><Icons.Trash /></button>
                                 </div>
@@ -431,7 +469,7 @@ export default function Admin() {
       {/* MODAL PRODUCTO */}
       {isProductModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-900/40 backdrop-blur-sm overflow-y-auto">
-            <div className="bg-white w-full max-w-2xl rounded-3xl shadow-xl overflow-hidden flex flex-col max-h-[90vh] animate-fade-in my-auto">
+            <div className="bg-white w-full max-w-2xl rounded-3xl shadow-xl overflow-hidden flex flex-col max-h-[90dvh] animate-fade-in my-auto">
                 <div className="p-6 border-b border-stone-100 flex justify-between items-center bg-stone-50">
                     <h2 className="text-xl font-serif font-bold text-stone-800">{currentProduct.id ? 'Editar Producto' : 'Nuevo Producto'}</h2>
                     <button onClick={() => setIsProductModalOpen(false)} className="text-stone-400 hover:text-stone-800"><Icons.X /></button>
@@ -447,7 +485,7 @@ export default function Admin() {
                             </div>
                             <div className="mt-4">
                                 <label className="block text-xs font-bold text-stone-500 mb-1">O pega una URL (Link):</label>
-                                <input type="url" placeholder="https://..." className="w-full p-2 text-xs bg-stone-50 border border-stone-200 rounded-lg focus:border-rose-400 focus:outline-none" value={currentProduct.image} onChange={(e) => { setFileToUpload(null); setCurrentProduct({...currentProduct, image: e.target.value})}} />
+                                <input type="url" placeholder="https://..." className="w-full p-2.5 text-base md:text-xs bg-stone-50 border border-stone-200 rounded-lg focus:border-rose-400 focus:outline-none" value={currentProduct.image} onChange={(e) => { setFileToUpload(null); setCurrentProduct({...currentProduct, image: e.target.value})}} />
                                 {currentProduct.image && currentProduct.image.startsWith('http') && (
                                    <div className="mt-2 text-xs text-green-600 font-bold flex items-center gap-1"><Icons.Check /> Usando imagen por URL</div>
                                 )}
@@ -479,7 +517,7 @@ export default function Admin() {
       {/* MODAL CATEGORÍA */}
       {isCategoryModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-900/40 backdrop-blur-sm overflow-y-auto">
-            <div className="bg-white w-full max-w-lg rounded-3xl shadow-xl overflow-hidden flex flex-col max-h-[90vh] animate-fade-in my-auto">
+            <div className="bg-white w-full max-w-lg rounded-3xl shadow-xl overflow-hidden flex flex-col max-h-[90dvh] animate-fade-in my-auto">
                 <div className="p-6 border-b border-stone-100 flex justify-between items-center bg-stone-50">
                     <h2 className="text-xl font-serif font-bold text-stone-800">{currentCategory.id.startsWith('cat_') ? 'Nueva Categoría' : 'Editar Categoría'}</h2>
                     <button onClick={() => setIsCategoryModalOpen(false)} className="text-stone-400 hover:text-stone-800"><Icons.X /></button>
@@ -497,7 +535,7 @@ export default function Admin() {
                             </div>
                             <div className="flex-1 space-y-2">
                                 <label className="block text-xs font-bold text-stone-500">URL de Imagen (Link):</label>
-                                <input type="url" placeholder="https://..." className="w-full p-3 text-sm bg-stone-50 border border-stone-200 rounded-xl focus:border-rose-400 focus:outline-none" value={currentCategory.image} onChange={(e) => { setFileToUpload(null); setCurrentCategory({...currentCategory, image: e.target.value})}} />
+                                <input type="url" placeholder="https://..." className="w-full p-3 text-base md:text-sm bg-stone-50 border border-stone-200 rounded-xl focus:border-rose-400 focus:outline-none" value={currentCategory.image} onChange={(e) => { setFileToUpload(null); setCurrentCategory({...currentCategory, image: e.target.value})}} />
                                 {currentCategory.image && currentCategory.image.startsWith('http') && (
                                    <div className="text-xs text-green-600 font-bold flex items-center gap-1"><Icons.Check /> Link activo</div>
                                 )}

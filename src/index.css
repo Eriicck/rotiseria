@@ -1,3 +1,97 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* ---------- BASE ---------- */
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    scroll-behavior: smooth;
+  }
+  body {
+    @apply bg-stone-50 text-stone-800 antialiased;
+  }
+}
+
+/* ---------- ESCALA FLUIDA ----------
+   Tamaños que crecen/achican con la pantalla (y con la altura),
+   así el diseño no se ve gigante en notebooks ni chico en monitores. */
+@layer components {
+  .fluid-hero-title {
+    font-size: clamp(2.75rem, 6vw + 1.5svh, 6.5rem);
+    line-height: 0.95;
+  }
+  .fluid-hero-sub {
+    font-size: clamp(0.95rem, 0.6vw + 0.8rem, 1.5rem);
+  }
+  .fluid-h2 {
+    font-size: clamp(1.9rem, 2.4vw + 1rem, 3.25rem);
+    line-height: 1.1;
+  }
+  .fluid-section-y {
+    padding-top: clamp(3rem, 8svh, 6rem);
+    padding-bottom: clamp(3rem, 8svh, 6rem);
+  }
+
+  /* Etiqueta de campo de formulario */
+  .field-label {
+    @apply block text-xs font-bold text-stone-600 uppercase tracking-wider mb-1.5 ml-1;
+  }
+  .field-input {
+    /* text-base en celular: evita que iPhone haga zoom al tocar el campo */
+    @apply w-full p-3.5 bg-stone-50 border border-stone-200 rounded-xl text-base md:text-sm text-stone-800
+      placeholder:text-stone-400 focus:outline-none focus:border-rose-300 focus:ring-2 focus:ring-rose-100 transition-all;
+  }
+}
+
+/* ---------- ENTRADAS AL HACER SCROLL ---------- */
+.reveal {
+  opacity: 0;
+  transform: translate3d(0, 28px, 0);
+  transition:
+    opacity 0.7s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+  transition-delay: var(--reveal-delay, 0ms);
+  will-change: opacity, transform;
+}
+.reveal.reveal-left  { transform: translate3d(-28px, 0, 0); }
+.reveal.reveal-right { transform: translate3d(28px, 0, 0); }
+.reveal.reveal-zoom  { transform: scale(0.96); }
+.reveal.is-visible {
+  opacity: 1;
+  transform: none;
+  will-change: auto;
+}
+
+/* Entrada al cargar (hero, login, admin) */
+@keyframes rise-in {
+  from { opacity: 0; transform: translate3d(0, 24px, 0); }
+  to   { opacity: 1; transform: none; }
+}
+.rise-in {
+  animation: rise-in 0.8s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: var(--rise-delay, 0ms);
+}
+
+/* Avisos (toasts) */
+@keyframes toast-in {
+  from { opacity: 0; transform: translate3d(0, -12px, 0) scale(0.98); }
+  to   { opacity: 1; transform: none; }
+}
+.toast-in { animation: toast-in 0.3s cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+/* Respeta "reducir movimiento" del celular/PC */
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .reveal,
+  .reveal.reveal-left,
+  .reveal.reveal-right,
+  .reveal.reveal-zoom {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+  .rise-in,
+  .toast-in { animation: none; }
+}

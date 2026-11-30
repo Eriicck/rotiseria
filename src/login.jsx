@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { ADMIN_PATH } from './routes.js';
 
 // --- ICONOS ---
 const Icons = {
@@ -33,7 +34,7 @@ export default function Login() {
         // Guardamos la "llave" en el navegador
         localStorage.setItem('roti_auth', 'true');
         // Redirigimos al panel de control usando React Router
-        navigate('/admin');
+        navigate(ADMIN_PATH, { replace: true });
       } else {
         setError('Usuario o contraseña incorrectos');
         setIsLoading(false);
@@ -42,7 +43,7 @@ export default function Login() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center relative overflow-hidden bg-stone-900 font-sans text-stone-900">
+    <div className="min-h-dvh flex items-center justify-center relative overflow-hidden bg-stone-900 font-sans text-stone-900 px-4 py-[clamp(1.5rem,5svh,3rem)]">
       {/* FONDO */}
       <div className="absolute inset-0 z-0">
         <img src="https://images.unsplash.com/photo-1495147466023-ac5c588e2e94?q=80&w=2070&auto=format&fit=crop" alt="Background" className="w-full h-full object-cover opacity-40"/>
@@ -50,41 +51,41 @@ export default function Login() {
       </div>
 
       {/* TARJETA DE LOGIN */}
-      <div className="relative z-10 w-full max-w-md p-4 animate-fade-in">
-        <div className="text-center mb-8">
-            <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-gradient-to-br from-rose-400 to-rose-600 shadow-lg shadow-rose-500/30 mb-6 text-white">
+      <div className="relative z-10 w-full max-w-[min(28rem,100%)]">
+        <div className="rise-in text-center mb-[clamp(1.25rem,4svh,2rem)]">
+            <div className="inline-flex items-center justify-center w-[clamp(3rem,8svh,4rem)] h-[clamp(3rem,8svh,4rem)] rounded-full bg-gradient-to-br from-rose-400 to-rose-600 shadow-lg shadow-rose-500/30 mb-[clamp(0.75rem,3svh,1.5rem)] text-white">
                 <Icons.Heart />
             </div>
-            <h1 className="text-4xl font-serif text-white tracking-tight mb-2">
+            <h1 className="text-[clamp(1.9rem,3vw+1rem,2.5rem)] font-serif text-white tracking-tight mb-2">
                 AL PASO <span className="text-rose-400 font-sans font-bold text-lg align-top">ADMIN</span>
             </h1>
             <p className="text-stone-300 text-sm font-light">Panel de gestión de pedidos</p>
         </div>
 
-        <div className="bg-white/10 backdrop-blur-xl border border-white/20 rounded-3xl p-8 shadow-2xl">
-            <form onSubmit={handleLogin} className="space-y-6">
+        <div className="rise-in bg-white/10 backdrop-blur-xl border border-white/20 rounded-3xl p-[clamp(1.25rem,4vw,2rem)] shadow-2xl" style={{ '--rise-delay': '150ms' }}>
+            <form onSubmit={handleLogin} className="space-y-5">
                 <div className="space-y-2">
-                    <label className="text-xs font-bold text-stone-200 uppercase tracking-wider ml-1">Usuario / Email</label>
+                    <label htmlFor="lg-user" className="text-xs font-bold text-stone-200 uppercase tracking-wider ml-1">Usuario / Email</label>
                     <div className="relative group">
-                        <div className="absolute left-4 top-3.5 text-stone-400 group-focus-within:text-rose-400 transition-colors"><Icons.User /></div>
-                        <input type="text" placeholder="admin" className="w-full bg-stone-900/50 border border-stone-600 text-white rounded-xl py-3 pl-12 pr-4 focus:outline-none focus:border-rose-400 focus:ring-1 focus:ring-rose-400 transition-all placeholder:text-stone-500" value={email} onChange={(e) => setEmail(e.target.value)}/>
+                        <div className="absolute left-4 top-1/2 -translate-y-1/2 text-stone-400 group-focus-within:text-rose-400 transition-colors"><Icons.User /></div>
+                        <input id="lg-user" type="text" autoComplete="username" autoCapitalize="none" placeholder="Tu usuario" className="w-full bg-stone-900/50 border border-stone-600 text-white rounded-xl py-3 pl-12 pr-4 focus:outline-none focus:border-rose-400 focus:ring-1 focus:ring-rose-400 transition-all placeholder:text-stone-500 text-base md:text-sm" value={email} onChange={(e) => setEmail(e.target.value)}/>
                     </div>
                 </div>
                 <div className="space-y-2">
-                    <label className="text-xs font-bold text-stone-200 uppercase tracking-wider ml-1">Contraseña</label>
+                    <label htmlFor="lg-pass" className="text-xs font-bold text-stone-200 uppercase tracking-wider ml-1">Contraseña</label>
                     <div className="relative group">
-                        <div className="absolute left-4 top-3.5 text-stone-400 group-focus-within:text-rose-400 transition-colors"><Icons.Lock /></div>
-                        <input type={showPassword ? "text" : "password"} placeholder="••••••••" className="w-full bg-stone-900/50 border border-stone-600 text-white rounded-xl py-3 pl-12 pr-12 focus:outline-none focus:border-rose-400 focus:ring-1 focus:ring-rose-400 transition-all placeholder:text-stone-500" value={password} onChange={(e) => setPassword(e.target.value)}/>
-                        <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-4 top-3.5 text-stone-400 hover:text-white transition-colors focus:outline-none">{showPassword ? <Icons.EyeOff /> : <Icons.Eye />}</button>
+                        <div className="absolute left-4 top-1/2 -translate-y-1/2 text-stone-400 group-focus-within:text-rose-400 transition-colors"><Icons.Lock /></div>
+                        <input id="lg-pass" autoComplete="current-password" type={showPassword ? "text" : "password"} placeholder="••••••••" className="w-full bg-stone-900/50 border border-stone-600 text-white rounded-xl py-3 pl-12 pr-12 focus:outline-none focus:border-rose-400 focus:ring-1 focus:ring-rose-400 transition-all placeholder:text-stone-500 text-base md:text-sm" value={password} onChange={(e) => setPassword(e.target.value)}/>
+                        <button type="button" aria-label={showPassword ? "Ocultar contraseña" : "Mostrar contraseña"} onClick={() => setShowPassword(!showPassword)} className="absolute right-4 top-1/2 -translate-y-1/2 text-stone-400 hover:text-white transition-colors focus:outline-none">{showPassword ? <Icons.EyeOff /> : <Icons.Eye />}</button>
                     </div>
                 </div>
-                {error && (<div className="bg-rose-500/10 border border-rose-500/30 rounded-lg p-3 flex items-center gap-2 text-rose-200 text-sm animate-pulse"><span className="w-1.5 h-1.5 rounded-full bg-rose-500" />{error}</div>)}
+                {error && (<div className="bg-rose-500/10 border border-rose-500/30 rounded-lg p-3 flex items-center gap-2 text-rose-200 text-sm toast-in"><span className="w-1.5 h-1.5 rounded-full bg-rose-500" />{error}</div>)}
                 <button disabled={isLoading} type="submit" className="w-full bg-rose-500 text-white font-bold py-4 rounded-xl shadow-lg hover:bg-rose-600 hover:shadow-rose-500/20 hover:scale-[1.02] active:scale-[0.98] transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2">
                     {isLoading ? (<div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />) : (<>INGRESAR <Icons.ArrowRight /></>)}
                 </button>
             </form>
         </div>
-        <div className="mt-8 text-center">
+        <div className="rise-in mt-[clamp(1rem,4svh,2rem)] text-center" style={{ '--rise-delay': '300ms' }}>
             <p className="text-stone-400 text-xs">&copy; {new Date().getFullYear()} Rotisería Al Paso. SaaS by <span className="text-rose-400 font-bold">Erick Dev</span></p>
         </div>
       </div>
