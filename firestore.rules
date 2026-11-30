@@ -1,0 +1,15 @@
+rules_version = '2';
+// Reglas de Firestore: pegalas en Firebase Console > Firestore Database > Reglas.
+// Cualquiera puede LEER el menú; solo el admin puede MODIFICARLO.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function esAdmin() {
+      return request.auth != null && request.auth.token.email == 'EMAIL_DEL_ADMIN';
+    }
+    match /products/{id}   { allow read: if true; allow write: if esAdmin(); }
+    match /categories/{id} { allow read: if true; allow write: if esAdmin(); }
+    match /settings/{id}   { allow read: if true; allow write: if esAdmin(); }
+    // Todo lo demás, cerrado
+    match /{document=**}   { allow read, write: if false; }
+  }
+}

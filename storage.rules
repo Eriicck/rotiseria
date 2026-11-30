@@ -1,0 +1,14 @@
+rules_version = '2';
+// Reglas de Storage: pegalas en Firebase Console > Storage > Reglas.
+// Fotos públicas para ver; solo el admin sube imágenes (máx. 5 MB).
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /{allPaths=**} {
+      allow read: if true;
+      allow write: if request.auth != null
+                   && request.auth.token.email == 'EMAIL_DEL_ADMIN'
+                   && request.resource.size < 5 * 1024 * 1024
+                   && request.resource.contentType.matches('image/.*');
+    }
+  }
+}

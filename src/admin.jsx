@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { db, storage } from './firebase.js';
+import { db, storage, auth } from './firebase.js';
+import { onAuthStateChanged, signOut } from 'firebase/auth';
 import { collection, addDoc, updateDoc, deleteDoc, doc, onSnapshot, setDoc, writeBatch } from 'firebase/firestore';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { useToast } from './ui.jsx';
@@ -102,7 +103,7 @@ const Icons = {
   Database: () => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
 };
 
-export default function Admin() {
+function Admin() {
   const navigate = useNavigate();
   const { notify, confirm } = useToast();
   const [activeTab, setActiveTab] = useState('products');
@@ -291,7 +292,7 @@ export default function Admin() {
   const handleLogout = async () => {
     const ok = await confirm({ title: 'Cerrar sesión', message: '¿Querés salir del panel?', confirmLabel: 'Salir' });
     if (ok) {
-        localStorage.removeItem('roti_auth');
+        await signOut(auth);
         navigate(LOGIN_PATH, { replace: true });
     }
   };
@@ -553,4 +554,27 @@ export default function Admin() {
 
     </div>
   );
+}
+
+// --- GUARDIÁN: solo entra quien inició sesión con Firebase ---
+export default function AdminProtegido() {
+  const navigate = useNavigate();
+  const [status, setStatus] = useState('checking'); // checking | ok
+
+  useEffect(() => {
+    const unsub = onAuthStateChanged(auth, (user) => {
+      if (user) setStatus('ok');
+      else navigate(LOGIN_PATH, { replace: true });
+    });
+    return unsub;
+  }, [navigate]);
+
+  if (status !== 'ok') {
+    return (
+      <div className="min-h-dvh flex items-center justify-center bg-stone-50">
+        <div className="w-8 h-8 border-2 border-rose-400 border-t-transparent rounded-full animate-spin" />
+      </div>
+    );
+  }
+  return <Admin />;
 }

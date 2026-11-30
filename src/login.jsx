@@ -1,6 +1,18 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { signInWithEmailAndPassword, onAuthStateChanged } from 'firebase/auth';
+import { auth } from './firebase.js';
 import { ADMIN_PATH } from './routes.js';
+
+const AUTH_ERRORS = {
+  'auth/invalid-credential': 'Email o contraseña incorrectos.',
+  'auth/invalid-email': 'El email no es válido.',
+  'auth/user-disabled': 'Esta cuenta está deshabilitada.',
+  'auth/too-many-requests': 'Demasiados intentos. Esperá unos minutos.',
+  'auth/network-request-failed': 'Sin conexión. Revisá internet.',
+  'auth/operation-not-allowed': 'El ingreso con email no está activado en Firebase.',
+  'auth/api-key-not-valid.-please-pass-a-valid-api-key.': 'Firebase Authentication no está activado en este proyecto.',
+};
 
 // --- ICONOS ---
 const Icons = {
@@ -21,25 +33,27 @@ export default function Login() {
   
   const navigate = useNavigate();
 
-  // Simulación de Login Local (Sin conectar Firebase Auth por ahora)
-  const handleLogin = (e) => {
+  // Si ya hay sesión abierta, entra directo al panel
+  useEffect(() => {
+    const unsub = onAuthStateChanged(auth, (user) => {
+      if (user) navigate(ADMIN_PATH, { replace: true });
+    });
+    return unsub;
+  }, [navigate]);
+
+  // Login real con Firebase Authentication (email y contraseña)
+  const handleLogin = async (e) => {
     e.preventDefault();
     setIsLoading(true);
     setError('');
-
-    // Simulamos que está cargando por 1.5 segundos para que se vea profesional
-    setTimeout(() => {
-      // Credenciales fijas para probar (admin / admin)
-      if (email === 'admin' && password === 'admin') {
-        // Guardamos la "llave" en el navegador
-        localStorage.setItem('roti_auth', 'true');
-        // Redirigimos al panel de control usando React Router
-        navigate(ADMIN_PATH, { replace: true });
-      } else {
-        setError('Usuario o contraseña incorrectos');
-        setIsLoading(false);
-      }
-    }, 1500);
+    try {
+      await signInWithEmailAndPassword(auth, email.trim(), password);
+      navigate(ADMIN_PATH, { replace: true });
+    } catch (err) {
+      console.error('Login error:', err.code, err.message);
+      setError(AUTH_ERRORS[err.code] || `No se pudo ingresar (${err.code || 'error'}).`);
+      setIsLoading(false);
+    }
   };
 
   return (
@@ -65,10 +79,10 @@ export default function Login() {
         <div className="rise-in bg-white/10 backdrop-blur-xl border border-white/20 rounded-3xl p-[clamp(1.25rem,4vw,2rem)] shadow-2xl" style={{ '--rise-delay': '150ms' }}>
             <form onSubmit={handleLogin} className="space-y-5">
                 <div className="space-y-2">
-                    <label htmlFor="lg-user" className="text-xs font-bold text-stone-200 uppercase tracking-wider ml-1">Usuario / Email</label>
+                    <label htmlFor="lg-user" className="text-xs font-bold text-stone-200 uppercase tracking-wider ml-1">Email</label>
                     <div className="relative group">
                         <div className="absolute left-4 top-1/2 -translate-y-1/2 text-stone-400 group-focus-within:text-rose-400 transition-colors"><Icons.User /></div>
-                        <input id="lg-user" type="text" autoComplete="username" autoCapitalize="none" placeholder="Tu usuario" className="w-full bg-stone-900/50 border border-stone-600 text-white rounded-xl py-3 pl-12 pr-4 focus:outline-none focus:border-rose-400 focus:ring-1 focus:ring-rose-400 transition-all placeholder:text-stone-500 text-base md:text-sm" value={email} onChange={(e) => setEmail(e.target.value)}/>
+                        <input id="lg-user" type="email" inputMode="email" autoComplete="username" autoCapitalize="none" placeholder="tu@email.com" required className="w-full bg-stone-900/50 border border-stone-600 text-white rounded-xl py-3 pl-12 pr-4 focus:outline-none focus:border-rose-400 focus:ring-1 focus:ring-rose-400 transition-all placeholder:text-stone-500 text-base md:text-sm" value={email} onChange={(e) => setEmail(e.target.value)}/>
                     </div>
                 </div>
                 <div className="space-y-2">
