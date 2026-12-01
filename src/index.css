@@ -23,7 +23,7 @@
 
 @layer components {
   /* Escala fluida: se adapta al ancho y alto de la pantalla */
-  .t-hero   { font-size: clamp(3rem, 6vw + 1svh, 5.5rem); line-height: 0.9; letter-spacing: -0.03em; }
+  .t-hero   { font-size: clamp(3.25rem, 6.5vw + 2svh, 7rem); line-height: 0.9; letter-spacing: -0.03em; }
   .t-h2     { font-size: clamp(1.6rem, 1.6vw + 1rem, 2.5rem); line-height: 1.05; letter-spacing: -0.02em; }
   .t-lead   { font-size: clamp(1rem, 0.4vw + 0.9rem, 1.25rem); }
 
@@ -116,3 +116,25 @@
 .sheet-px    { padding-left: clamp(1rem, 4vw, 1.5rem); padding-right: clamp(1rem, 4vw, 1.5rem); }
 .sheet-title { font-size: clamp(1.25rem, 0.9rem + 1.2vw, 1.5rem); line-height: 1.15; }
 .btn-h       { height: clamp(2.875rem, 6.5svh, 3.5rem); }
+
+/* ---------- HERO ----------
+   Alto en svh (alto "chico" de la pantalla): no salta cuando el celular
+   muestra/oculta la barra del navegador. vh queda como respaldo. */
+.hero-h { min-height: 82vh; min-height: clamp(30rem, 82svh, 46rem); }
+@media (min-width: 768px) {
+  .hero-h { min-height: 88vh; min-height: clamp(34rem, 88svh, 58rem); }
+}
+/* Pantallas muy bajas (celular acostado): no forzar alto */
+@media (max-height: 480px) {
+  .hero-h { min-height: auto; }
+  .hero-cue { display: none; }
+}
+@keyframes cue { 0%, 100% { transform: translate(-50%, 0); } 50% { transform: translate(-50%, 6px); } }
+.hero-cue { animation: cue 2.2s ease-in-out infinite; }
+
+/* Secciones del menú: quedan justo debajo de la barra fija (su alto se mide en vivo) */
+.nav-offset { scroll-margin-top: calc(var(--nav-h, 8rem) + 0.75rem); }
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-cue { animation: none; }
+}

@@ -87,12 +87,12 @@ function Sheet({ open, onClose, side = true, labelledBy, children }) {
     <div className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-labelledby={labelledBy}>
       <div className="sheet-backdrop absolute inset-0 bg-ink/55 backdrop-blur-[2px]" onClick={onClose} />
       {side ? (
-        <div className="sheet-panel sheet-side absolute inset-x-0 bottom-0 max-h-[88dvh] bg-[#fafaf9] rounded-t-[24px] flex flex-col shadow-2xl md:left-auto md:right-4 md:bottom-4 md:w-[min(25rem,calc(100vw-2rem))] md:max-h-[min(46rem,calc(100dvh-2rem))] md:rounded-[24px]">
+        <div className="sheet-panel sheet-side absolute inset-x-0 bottom-0 max-h-[88svh] max-h-[88dvh] bg-[#fafaf9] rounded-t-[24px] flex flex-col shadow-2xl md:left-auto md:right-4 md:bottom-4 md:w-[min(25rem,calc(100vw-2rem))] md:max-h-[min(46rem,calc(100dvh-2rem))] md:rounded-[24px]">
           {grip}{children}
         </div>
       ) : (
         <div className="absolute inset-0 flex items-end md:items-center md:justify-center md:p-6 pointer-events-none">
-          <div className="sheet-panel pointer-events-auto relative w-full md:w-[min(25rem,calc(100vw-3rem))] max-h-[88dvh] bg-[#fafaf9] rounded-t-[24px] md:rounded-[24px] flex flex-col shadow-2xl">
+          <div className="sheet-panel pointer-events-auto relative w-full md:w-[min(25rem,calc(100vw-3rem))] max-h-[88svh] max-h-[88dvh] bg-[#fafaf9] rounded-t-[24px] md:rounded-[24px] flex flex-col shadow-2xl">
             {grip}{children}
           </div>
         </div>
@@ -128,7 +128,7 @@ function CheckoutDialog({ open, onClose, children }) {
   return (
     <div className="fixed inset-0 z-50 grid place-items-center p-4" role="dialog" aria-modal="true" aria-labelledby="checkout-title">
       <div className="sheet-backdrop absolute inset-0 bg-ink/55 backdrop-blur-[2px]" onClick={onClose} />
-      <div className="toast-in relative w-[min(60rem,100%)] max-h-[calc(100dvh-2rem)] bg-white rounded-[1.25rem] shadow-2xl overflow-hidden flex flex-col">
+      <div className="toast-in relative w-[min(60rem,100%)] max-h-[calc(100svh-2rem)] max-h-[calc(100dvh-2rem)] bg-white rounded-[1.25rem] shadow-2xl overflow-hidden flex flex-col">
         {children}
       </div>
     </div>
@@ -223,6 +223,8 @@ export default function App({ initialProducts = [], initialCategories = [], init
 
   const menuRef = useRef(null);
   const chipsRef = useRef(null);
+  const navRef = useRef(null);
+  const [showTop, setShowTop] = useState(false);
   const sectionRefs = useRef({});
 
   /* ---------- Datos en vivo desde Firebase ---------- */
@@ -296,6 +298,25 @@ export default function App({ initialProducts = [], initialCategories = [], init
     return menuProducts.filter(p => p.name.toLowerCase().includes(q) || (p.description || '').toLowerCase().includes(q));
   }, [searchTerm, menuProducts]);
 
+  // Alto real de la barra fija → las categorías quedan justo debajo al tocar un chip
+  useEffect(() => {
+    const el = navRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const set = () => document.documentElement.style.setProperty('--nav-h', `${el.offsetHeight}px`);
+    set();
+    const ro = new ResizeObserver(set);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  // Botón "volver arriba" después de bajar un poco más que una pantalla
+  useEffect(() => {
+    const onScroll = () => setShowTop(window.scrollY > window.innerHeight * 1.2);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
   // Resalta la categoría que se está viendo
   useEffect(() => {
     if (searchResults) return;
@@ -304,7 +325,7 @@ export default function App({ initialProducts = [], initialCategories = [], init
     const io = new IntersectionObserver((entries) => {
       const visible = entries.filter(e => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
       if (visible) setActiveCat(visible.target.dataset.cat);
-    }, { rootMargin: '-140px 0px -60% 0px' });
+    }, { rootMargin: `-${(navRef.current?.offsetHeight || 120) + 16}px 0px -55% 0px` });
     els.forEach(el => io.observe(el));
     return () => io.disconnect();
   }, [grouped, searchResults]);
@@ -401,7 +422,7 @@ export default function App({ initialProducts = [], initialCategories = [], init
 
   // Si el carrito queda vacío, se vuelve al paso 1
   const step = cart.length === 0 ? 'cart' : cartStep;
-  const isDesktop = useMediaQuery('(min-width: 768px)');
+  const isDesktop = useMediaQuery('(min-width: 768px) and (min-height: 560px)');
 
 
   /* ---------- Piezas del checkout (compartidas celular / escritorio) ---------- */
@@ -467,9 +488,9 @@ export default function App({ initialProducts = [], initialCategories = [], init
         const current = i === coIndex;
         return (
           <li key={st.key} className="flex-1 flex flex-col items-center relative min-w-0" aria-current={current ? 'step' : undefined}>
-            {i > 0 && <span className={`absolute top-[0.875rem] right-1/2 w-full h-[2px] -translate-y-1/2 ${i <= coIndex ? 'bg-rose-500' : 'bg-stone-200'} transition-colors duration-500`} aria-hidden="true" />}
+            {i > 0 && <span className={`absolute top-[calc(clamp(1.625rem,3.6svh,1.875rem)/2)] right-1/2 w-full h-[2px] -translate-y-1/2 ${i <= coIndex ? 'bg-rose-500' : 'bg-stone-200'} transition-colors duration-500`} aria-hidden="true" />}
             <button type="button" disabled={!done} onClick={() => done && goCoStep(i)}
-              className={`relative z-[1] w-7 h-7 rounded-full grid place-items-center text-[0.75rem] font-bold tabular-nums transition-all duration-300
+              className={`relative z-[1] w-[clamp(1.625rem,3.6svh,1.875rem)] h-[clamp(1.625rem,3.6svh,1.875rem)] rounded-full grid place-items-center text-[0.75rem] font-bold tabular-nums transition-all duration-300
                 ${done ? 'bg-rose-500 text-white hover:bg-rose-600 cursor-pointer' : current ? 'bg-white text-rose-600 ring-2 ring-rose-500 shadow-[0_0_0_4px_rgba(244,63,94,0.12)]' : 'bg-white text-stone-400 ring-1 ring-stone-300'}`}
               aria-label={done ? `Volver a ${st.label}` : st.label}>
               {done ? <I.Check size={13} /> : i + 1}
@@ -626,7 +647,7 @@ export default function App({ initialProducts = [], initialCategories = [], init
     <div className="min-h-dvh bg-[#fafaf9] text-ink">
 
       {/* ---------- PORTADA ---------- */}
-      <header className="relative isolate overflow-hidden bg-ink text-white flex flex-col md:min-h-[clamp(32rem,78svh,50rem)]">
+      <header className="hero-h relative isolate overflow-hidden bg-ink text-white flex flex-col">
         {HERO_IMAGES.map((img, i) => (
           <img key={img} src={img} alt="" fetchPriority={i === 0 ? 'high' : 'low'}
             className={`absolute inset-0 -z-10 w-full h-full object-cover transition-opacity duration-[1500ms] ${i === heroIndex ? 'opacity-55' : 'opacity-0'}`} />
@@ -642,27 +663,33 @@ export default function App({ initialProducts = [], initialCategories = [], init
         </div>
 
         {/* Mensaje principal */}
-        <div className="w-full flex-1 flex flex-col justify-center mx-auto max-w-6xl px-4 md:px-8 pt-[clamp(1.75rem,6svh,4rem)] pb-[clamp(2rem,7svh,4.5rem)]">
+        <div className="w-full flex-1 flex flex-col justify-center mx-auto max-w-6xl px-4 md:px-8 pt-[clamp(1.5rem,5svh,4rem)] pb-[clamp(2.5rem,9svh,6rem)]">
           <p className="rise-in inline-flex items-center gap-2 text-[12px] sm:text-[13px] font-bold uppercase tracking-[0.18em] text-rose-300">
             <span className="w-6 h-px bg-rose-300" /> Rotisería de barrio
           </p>
           <h1 className="rise-in t-hero font-display font-extrabold mt-4" style={{ '--rise-delay': '80ms' }}>
             Al Paso<span className="text-rose-500">.</span>
           </h1>
-          <p className="rise-in t-lead text-white/85 max-w-[34ch] mt-3 leading-relaxed" style={{ '--rise-delay': '160ms' }}>
+          <p className="rise-in t-lead text-white/85 max-w-[34ch] mt-[clamp(0.75rem,2svh,1.25rem)] leading-relaxed" style={{ '--rise-delay': '160ms' }}>
             Pizzas, empanadas, milanesas y más. Armá tu pedido acá y lo confirmamos por WhatsApp.
           </p>
-          <div className="rise-in flex flex-row gap-2.5 sm:gap-3 mt-6" style={{ '--rise-delay': '240ms' }}>
+          <div className="rise-in flex flex-row gap-2.5 sm:gap-3 mt-[clamp(1.25rem,4svh,2.25rem)]" style={{ '--rise-delay': '240ms' }}>
             <button onClick={() => menuRef.current?.scrollIntoView({ behavior: 'smooth' })} className="h-[clamp(2.875rem,6svh,3.5rem)] px-7 sm:px-8 rounded-full bg-rose-500 hover:bg-rose-400 text-white font-bold text-[15px] inline-flex items-center justify-center gap-2 transition-colors">
               Ver el menú <I.Arrow size={18} />
             </button>
           </div>
-          <ul className="rise-in flex flex-wrap gap-x-5 gap-y-2 mt-5 text-[13px] text-white/75" style={{ '--rise-delay': '320ms' }}>
+          <ul className="rise-in flex flex-wrap gap-x-5 gap-y-2 mt-[clamp(1rem,3svh,1.75rem)] text-[0.8125rem] text-white/75" style={{ '--rise-delay': '320ms' }}>
             <li className="inline-flex items-center gap-1.5"><I.Bike size={16} /> Delivery</li>
             <li className="inline-flex items-center gap-1.5"><I.Store size={16} /> Retiro en el local</li>
             <li className="inline-flex items-center gap-1.5"><I.Card size={16} /> Efectivo o MercadoPago</li>
           </ul>
         </div>
+
+        <button type="button" onClick={() => menuRef.current?.scrollIntoView({ behavior: 'smooth' })}
+          className="hero-cue absolute left-1/2 -translate-x-1/2 bottom-[calc(var(--marquee-h,2.75rem)+clamp(0.75rem,2.5svh,1.5rem))] w-10 h-10 rounded-full border border-white/30 text-white/80 hover:text-white hover:bg-white/10 grid place-items-center"
+          aria-label="Bajar al menú">
+          <I.Back size={18} className="-rotate-90" />
+        </button>
 
         {/* Cinta (se edita desde el admin) */}
         {marqueeText && (
@@ -703,19 +730,19 @@ export default function App({ initialProducts = [], initialCategories = [], init
       {/* ---------- MENÚ ---------- */}
       <section ref={menuRef} className="mt-[clamp(2.5rem,7svh,4.5rem)] scroll-mt-0" aria-label="Menú">
         {/* Barra fija: buscador + categorías */}
-        <div className="sticky top-0 z-30 bg-[#fafaf9]/90 backdrop-blur-md border-b border-stone-200/80 pt-[env(safe-area-inset-top)]">
-          <div className="mx-auto max-w-6xl px-4 md:px-8 py-3 flex flex-col md:flex-row md:items-center gap-3">
+        <div ref={navRef} className="sticky top-0 z-30 bg-[#fafaf9]/90 backdrop-blur-md border-b border-stone-200/80 pt-[env(safe-area-inset-top)]">
+          <div className="mx-auto max-w-6xl px-4 md:px-8 py-[clamp(0.5rem,1.5svh,0.875rem)] flex flex-col md:flex-row md:items-center gap-[clamp(0.5rem,1.5svh,0.75rem)]">
             <label className="relative md:w-72 shrink-0">
               <span className="sr-only">Buscar en el menú</span>
               <I.Search size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-stone-400 pointer-events-none" />
               <input type="search" placeholder="Buscar: muzza, milanesa…" value={searchTerm} onChange={e => setSearchTerm(e.target.value)}
-                className="w-full h-11 pl-11 pr-10 rounded-full bg-white border border-stone-200 text-base md:text-sm focus:outline-none focus:border-ink focus:ring-4 focus:ring-rose-100" />
+                className="w-full h-[clamp(2.5rem,5.5svh,2.75rem)] pl-11 pr-10 rounded-full bg-white border border-stone-200 text-base md:text-sm focus:outline-none focus:border-ink focus:ring-4 focus:ring-rose-100" />
               {searchTerm && <button onClick={() => setSearchTerm('')} className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 grid place-items-center rounded-full hover:bg-stone-100" aria-label="Borrar búsqueda"><I.X size={16} /></button>}
             </label>
             <nav ref={chipsRef} className="rail gap-2 -mx-4 px-4 md:mx-0 md:px-0 min-w-0" aria-label="Categorías">
               {grouped.map(({ cat }) => (
                 <button key={cat.id} data-chip={cat.id} onClick={() => goToCategory(cat.id)}
-                  className={`shrink-0 h-9 px-4 rounded-full text-[13px] font-semibold whitespace-nowrap transition-colors ${activeCat === cat.id && !searchResults ? 'bg-ink text-white' : 'bg-white text-ink-soft border border-stone-200 hover:border-stone-400'}`}>
+                  className={`shrink-0 h-[clamp(2.125rem,4.5svh,2.375rem)] px-4 rounded-full text-[0.8125rem] font-semibold whitespace-nowrap transition-colors ${activeCat === cat.id && !searchResults ? 'bg-ink text-white' : 'bg-white text-ink-soft border border-stone-200 hover:border-stone-400'}`}>
                   {cat.label}
                 </button>
               ))}
@@ -748,7 +775,7 @@ export default function App({ initialProducts = [], initialCategories = [], init
           ) : (
             <div className="space-y-[clamp(2.5rem,6svh,4rem)]">
               {grouped.map(({ cat, items }) => (
-                <section key={cat.id} data-cat={cat.id} ref={el => { sectionRefs.current[cat.id] = el; }} className="scroll-mt-[150px] md:scroll-mt-[90px]" aria-labelledby={`sec-${cat.id}`}>
+                <section key={cat.id} data-cat={cat.id} ref={el => { sectionRefs.current[cat.id] = el; }} className="nav-offset" aria-labelledby={`sec-${cat.id}`}>
                   <Reveal className="flex items-baseline justify-between gap-4 mb-4">
                     <h2 id={`sec-${cat.id}`} className="t-h2 font-display font-extrabold">{cat.label}</h2>
                     <span className="text-[0.8125rem] text-ink-muted tabular-nums">{items.length} {items.length === 1 ? 'opción' : 'opciones'}</span>
@@ -833,6 +860,12 @@ export default function App({ initialProducts = [], initialCategories = [], init
       {/* ---------- BARRA DEL PEDIDO (abajo) ---------- */}
       <div className="fixed inset-x-0 bottom-0 z-40 pointer-events-none px-3 md:px-8 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         <div className="mx-auto max-w-6xl flex items-end justify-end gap-3">
+          {showTop && !isCartOpen && (
+            <button type="button" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })} aria-label="Volver arriba"
+              className="pointer-events-auto animate-fade-in mr-auto w-[clamp(2.75rem,6svh,3.25rem)] h-[clamp(2.75rem,6svh,3.25rem)] rounded-full bg-white/95 backdrop-blur border border-stone-200 text-ink shadow-lg grid place-items-center hover:bg-white">
+              <I.Back size={18} className="rotate-90" />
+            </button>
+          )}
           {cart.length > 0 && !isCartOpen && (
             <button onClick={openCart} className="pointer-events-auto animate-slide-up h-[clamp(3rem,6.5svh,3.5rem)] pl-1.5 pr-5 rounded-full bg-ink text-white shadow-[0_14px_40px_-10px_rgba(28,25,23,0.6)] inline-flex items-center gap-3 hover:bg-ink-soft transition-colors">
               <span key={cartCount} className="pop w-[2.5rem] h-[2.5rem] rounded-full bg-rose-500 text-white text-sm font-bold grid place-items-center tabular-nums">{cartCount}</span>
@@ -847,7 +880,7 @@ export default function App({ initialProducts = [], initialCategories = [], init
       {/* ---------- CARRITO + CHECKOUT ---------- */}
       {isDesktop ? (
         <CheckoutDialog open={isCartOpen} onClose={closeCart}>
-          <div className="flex items-center gap-4 px-6 h-16 border-b border-stone-200 shrink-0">
+          <div className="flex items-center gap-4 px-6 h-[clamp(3.25rem,7svh,4rem)] border-b border-stone-200 shrink-0">
             <button type="button" onClick={closeCart} className="inline-flex items-center gap-1.5 h-9 pl-2 pr-3.5 -ml-2 rounded-full text-[0.875rem] font-semibold text-ink-soft hover:bg-stone-100 transition-colors">
               <I.Back size={18} /> Seguir comprando
             </button>
@@ -869,7 +902,7 @@ export default function App({ initialProducts = [], initialCategories = [], init
               {/* Asistente por pasos */}
               <form onSubmit={onWizardSubmit} noValidate className="min-h-0 flex flex-col">
                 <div className="px-8 pt-6 pb-2">{timeline}</div>
-                <div key={coCurrent.key} className="toast-in flex-1 min-h-[clamp(14rem,34svh,19rem)] overflow-y-auto overscroll-contain px-8 py-5">
+                <div key={coCurrent.key} className="toast-in flex-1 min-h-[clamp(12rem,32svh,19rem)] overflow-y-auto overscroll-contain px-8 py-5">
                   {stepContent}
                 </div>
                 <div className="px-8 py-5 border-t border-stone-100">
